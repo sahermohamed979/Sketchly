@@ -45,3 +45,6 @@ next-env.d.ts
 .antigravity
 agents/*
 .AGENTS.md
+.open-next/
+.wrangler/
+.dev.vars*

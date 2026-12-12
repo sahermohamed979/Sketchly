@@ -1,7 +1,8 @@
+import { siteUrl } from "@/src/shared/lib/site-url";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = "https://sketchly-gamma.vercel.app";
+  const baseUrl = siteUrl;
 
   return {
     rules: [

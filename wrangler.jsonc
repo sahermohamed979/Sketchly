@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "white-board",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "keep_names": false,
+  "workers_dev": true,
+  "keep_vars": true,
+  "vars": {
+    "NEXT_PUBLIC_APP_URL": "https://white-board.egsaher979.workers.dev"
+  }
+}

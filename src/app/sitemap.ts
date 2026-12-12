@@ -1,7 +1,8 @@
+import { siteUrl } from "@/src/shared/lib/site-url";
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://sketchly-gamma.vercel.app";
+  const baseUrl = siteUrl;
   const lastModified = new Date();
 
   return [

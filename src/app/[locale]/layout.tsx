@@ -1,3 +1,4 @@
+import { siteUrl } from "@/src/shared/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import { cn } from "@/src/shared/lib/utils";
 import Providers from "@/src/shared/context/providers";
@@ -30,7 +31,6 @@ export async function generateMetadata({
     ? "ارسم وخطط لأفكارك بحرية على لوحة بيضاء تفاعلية تدعم الرسم اليدوي، الأشكال الهندسية، الشبكات المخصصة، وتصدير الرسومات بدقة عالية مع تشفير تام."
     : "Create diagrams, sketch wireframes, and unleash your creativity with hand-drawn rough aesthetics, real-time persistence, custom grids, and high-res vector export.";
 
-  const siteUrl = "https://sketchly-gamma.vercel.app";
 
   return {
     metadataBase: new URL(siteUrl),
@@ -165,7 +165,6 @@ export default async function RootLayout({
   const paramsResult = await params;
   const locale = paramsResult.locale;
   const isAr = locale === "ar";
-  const siteUrl = "https://sketchly-gamma.vercel.app";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -267,7 +266,7 @@ export default async function RootLayout({
         />
         <Providers>
           {children}
-          <Analytics />
+          {process.env.VERCEL === "1" && <Analytics />}
         </Providers>
 
       </body>

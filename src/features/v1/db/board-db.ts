@@ -26,9 +26,11 @@ export class BoardDatabase extends Dexie {
 
 export const db = new BoardDatabase();
 
-db.open().catch((err) => {
-  console.error("Dexie failed to open:", err.name, err.message);
-});
+if (typeof indexedDB !== "undefined") {
+  db.open().catch((err) => {
+    console.error("Dexie failed to open:", err.name, err.message);
+  });
+}
 
 /**
  * Saves or updates a single element in IndexedDB.
