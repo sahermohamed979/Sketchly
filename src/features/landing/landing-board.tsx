@@ -11,8 +11,10 @@ import {
   Redo2,
   Check,
   Globe2,
+  Moon,
   MousePointer2,
   Pencil,
+  Sun,
   Triangle,
   Undo2,
   Users,
@@ -40,7 +42,7 @@ export function LandingBoard(): React.JSX.Element {
   // Locale, theme, and navigation
   const t = useTranslations("landing");
   const ar = useLocale() === "ar";
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
   // Drawing and history
@@ -170,23 +172,39 @@ export function LandingBoard(): React.JSX.Element {
           alt="Sketchly"
           width={64}
           height={64}
-          className="size-9 shrink-0 object-contain sm:size-16"
+          className="size-8 min-[360px]:size-9 shrink-0 object-contain sm:size-16"
           priority
         />
         <nav className="flex items-center gap-0.5 text-xs font-extrabold sm:gap-7 sm:text-base">
           {example && (
             <button
               type="button"
-              className="motion-toggle grid size-11 place-items-center rounded-full hover:bg-white hover:text-primary active:scale-95 sm:size-10 dark:hover:bg-white/15 dark:hover:text-white"
+              className="motion-toggle grid size-9 min-[375px]:size-11 place-items-center rounded-full hover:bg-white hover:text-primary active:scale-95 sm:size-10 dark:hover:bg-white/15 dark:hover:text-white"
               aria-label={t(paused ? "play" : "pause")} title={t(paused ? "play" : "pause")}
               onClick={() => setPaused(!paused)}>
               {paused ? <Play size={18} /> : <Pause size={18} />}
             </button>
           )}
+          <button
+            type="button"
+            className="relative grid size-9 min-[375px]:size-11 place-items-center rounded-full hover:bg-white hover:text-primary active:scale-95 sm:size-10 dark:hover:bg-white/15 dark:hover:text-white"
+            aria-label={t("theme")}
+            title={t("theme")}
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+          >
+            <Moon
+              size={18}
+              className="scale-100 rotate-0 transition-transform duration-300 dark:scale-0 dark:-rotate-90"
+            />
+            <Sun
+              size={18}
+              className="absolute scale-0 rotate-90 transition-transform duration-300 dark:scale-100 dark:rotate-0"
+            />
+          </button>
           <details className="relative z-20">
             <summary
               aria-label={t("live")}
-              className="grid size-11 cursor-pointer list-none place-items-center rounded-full hover:text-primary active:scale-95 md:flex md:size-auto md:min-h-10 md:gap-2"
+              className="grid size-9 min-[375px]:size-11 cursor-pointer list-none place-items-center rounded-full hover:text-primary active:scale-95 md:flex md:size-auto md:min-h-10 md:gap-2"
             >
               <Users size={20} />
               <span className="hidden md:inline">{t("live")}</span>
@@ -205,7 +223,7 @@ export function LandingBoard(): React.JSX.Element {
           </Link>
           <Link
             href="/board"
-            className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-primary px-2.5 py-2 text-[11px] text-white hover:bg-primary/90 active:scale-[0.98] sm:px-5 sm:py-3 sm:text-base"
+            className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-primary px-2 min-[360px]:px-2.5 py-2 text-[11px] text-white hover:bg-primary/90 active:scale-[0.98] sm:px-5 sm:py-3 sm:text-base"
           >
             {t("open")}
             <ArrowRight size={19} className="hidden sm:block rtl:rotate-180" />
@@ -261,6 +279,7 @@ export function LandingBoard(): React.JSX.Element {
               onPointerUp={(e) => movePiece(kind, e, true)}
               onClick={(e) => { if (e.detail === 0) togglePiece(kind); }}
               onPointerCancel={() => { drag.current = null; setMoving(undefined); }}
+              onLostPointerCapture={() => { drag.current = null; setMoving(undefined); }}
               onKeyDown={(e) => {
                 if (!e.key.startsWith("Arrow")) return;
                 e.preventDefault();
@@ -337,13 +356,13 @@ export function LandingBoard(): React.JSX.Element {
               {t("camp")}
             </span>
             {[
-              [32, 44, "Maya", "var(--rose-ink)"],
-              [67, 69, "Omar", "var(--primary)"],
-            ].map(([x, y, name, ink]) => (
+              ["Maya", "var(--rose-ink)"],
+              ["Omar", "var(--primary)"],
+            ].map(([name, ink]) => (
               <div
                 key={name}
                 className="trail-cursor absolute"
-                style={{ left: x + "%", top: y + "%", color: String(ink) }}
+                style={{ color: ink }}
               >
                 <MousePointer2
                   size={32}
@@ -353,7 +372,7 @@ export function LandingBoard(): React.JSX.Element {
                 />
                 <span
                   className="absolute left-6 top-6 rounded-lg rounded-tl-none px-3 py-1 font-sans text-sm font-bold text-white"
-                  style={{ backgroundColor: String(ink) }}
+                  style={{ backgroundColor: ink }}
                 >
                   {name}
                 </span>
@@ -377,6 +396,7 @@ export function LandingBoard(): React.JSX.Element {
           onPointerMove={(e) => draw(e)}
           onPointerUp={(e) => draw(e, true)}
           onPointerCancel={() => setDraft(undefined)}
+          onLostPointerCapture={() => setDraft(undefined)}
         >
           {(draft ? [...lines, draft] : lines).map((stroke) => (
             <ElementRenderer key={stroke.id} element={stroke} />

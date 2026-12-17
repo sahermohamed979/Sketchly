@@ -40,8 +40,8 @@ export function TrailMotion(props: TrailMotionProps): React.JSX.Element {
       <path className="summit-flag" d="M650 34 Q666 25 684 37 T722 41 L715 71 Q697 78 680 66 T650 66Z"
         stroke="currentColor" strokeWidth="3" strokeLinejoin="round" fill="var(--rose-ink)" />
       <path d={route} fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" strokeDasharray="9 13" />
-      <path className="trail-progress" d={route} pathLength="1" fill="none" stroke="var(--primary)"
-        strokeWidth="5" strokeLinecap="round" strokeDasharray="1" />
+      <path className="trail-progress" d={route} pathLength="100" fill="none" stroke="var(--primary)"
+        strokeWidth="5" strokeLinecap="round" strokeDasharray="100 100" />
       <g className="summit-sparks" stroke="var(--rose-ink)" strokeWidth="4" strokeLinecap="round">
         <path d="M633 30l-12-11 M650 17V4 M667 19l8-12" />
       </g>
