@@ -403,7 +403,7 @@ export function LandingBoard(): React.JSX.Element {
           ))}
         </svg>
       </div>
-      <div className="landing-dock mx-auto flex w-full flex-col items-center gap-2 px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:gap-3 sm:pb-8">
+      <div className="landing-dock mx-auto hidden w-full flex-col items-center gap-2 px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex sm:gap-3 sm:pb-8">
         <div
           className="palette flex items-center rounded-2xl bg-white p-1 sm:gap-1 sm:p-2 dark:bg-[#1a1f33] dark:text-slate-100 dark:ring-1 dark:ring-white/10"
           dir="ltr"
