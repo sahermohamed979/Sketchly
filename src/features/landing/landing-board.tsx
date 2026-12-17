@@ -13,13 +13,12 @@ import {
   Globe2,
   MousePointer2,
   Pencil,
-  RotateCcw,
-  Trash2,
   Triangle,
   Undo2,
   Users,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useTheme } from "next-themes";
 
 import { Link } from "@/src/i18n/navigation";
 import { generateId } from "../v1/lib/id";
@@ -38,9 +37,11 @@ const tools = { pen: Pencil, triangle: Triangle, rectangle: Square, circle: Circ
 const pieces = ["sun", "tent"] as const;
 
 export function LandingBoard(): React.JSX.Element {
-  // Locale and navigation
+  // Locale, theme, and navigation
   const t = useTranslations("landing");
   const ar = useLocale() === "ar";
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
 
   // Drawing and history
   const [tool, setTool] = useState<DemoTool>("pen");
@@ -51,6 +52,8 @@ export function LandingBoard(): React.JSX.Element {
   const [moving, setMoving] = useState<{ kind: Piece; position: Position }>();
   const [size, setSize] = useState({ width: 1200, height: 550 });
   const [paused, setPaused] = useState(false);
+  const [sunTouched, setSunTouched] = useState(false);
+  const [measured, setMeasured] = useState(false);
 
   // Canvas coordinates
   const surface = useRef<HTMLDivElement>(null);
@@ -82,7 +85,7 @@ export function LandingBoard(): React.JSX.Element {
 
   function movePiece(kind: Piece, e: PointerEvent<HTMLButtonElement>, end = false): void {
     if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    if (end && press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) < 4) {
+    if (end && press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) < (e.pointerType === "touch" ? 12 : 4)) {
       setMoving(undefined);
       drag.current = null;
       togglePiece(kind);
@@ -101,6 +104,7 @@ export function LandingBoard(): React.JSX.Element {
 
   function togglePiece(kind: Piece): void {
     if (kind === "sun") {
+      setSunTouched(true);
       commit({ ...scene, sun: scene.sun.y > 0.55 ? INITIAL_SCENE.sun : { x: 0.76, y: 0.62 } });
     } else {
       commit({ ...scene, tent: scene.tent.x > 0.5 ? INITIAL_SCENE.tent : { x: 0.77, y: 0.73 } });
@@ -109,17 +113,22 @@ export function LandingBoard(): React.JSX.Element {
 
   // Canvas dimensions stay stable while a visitor draws or resizes the window.
   useEffect(() => {
-    const canvas = paper.current;
     const container = surface.current;
-    if (!canvas || !container) return;
+    if (!container) return;
     const observer = new ResizeObserver(([{ contentRect }]) => {
       if (!contentRect.width || !contentRect.height) return;
-      drawTrail(canvas, contentRect.width, contentRect.height);
       setSize({ width: contentRect.width, height: contentRect.height });
+      setMeasured(true);
     });
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const canvas = paper.current;
+    if (!canvas) return;
+    drawTrail(canvas, size.width, size.height, isDark);
+  }, [size.width, size.height, isDark]);
 
   useEffect(() => {
     function undoRedo(e: KeyboardEvent): void {
@@ -144,21 +153,31 @@ export function LandingBoard(): React.JSX.Element {
   const rangeY = size.height / scale / 2;
   const tentX = tent.x ? 600 + Math.max(130 - rangeX, Math.min(rangeX - 130, (tent.x * 2 - 1) * rangeX)) : 315;
   const tentY = tent.y ? 275 + Math.max(90 - rangeY, Math.min(rangeY - 90, (tent.y * 2 - 1) * rangeY)) : 393;
+  const showSunCue = example && !sunTouched && !dusk && scene.sun.x === 0 && scene.sun.y === 0 && moving?.kind !== "sun";
+  const sunOriginX = size.width < 700 ? 354 : 293;
+  const sunW = 200 * scale;
+  const sunH = 200 * scale;
+  const sunRawX = sunPosition.x ? sunPosition.x * size.width : size.width / 2 + (sunOriginX - 600) * scale;
+  const sunRawY = sunPosition.y ? sunPosition.y * size.height : size.height / 2 + (141 - 275) * scale;
+  const sunLeft = Math.max(sunW / 2, Math.min(size.width - sunW / 2, sunRawX));
+  const sunTop = Math.max(sunH / 2, Math.min(size.height - sunH / 2, sunRawY));
 
   return (
-    <main data-dusk={dusk} className="landing relative flex h-dvh min-h-[480px] w-full flex-col overflow-hidden">
-      <header className="flex items-center justify-between gap-2 px-[4vw] py-4 sm:py-6">
+    <main data-dusk={dusk} className="landing relative flex h-dvh min-h-[340px] w-full flex-col overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <header className="landing-header flex items-center justify-between gap-1 px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:gap-2 sm:px-[4vw] sm:py-6">
         <Image
           src="/logo.webp"
           alt="Sketchly"
           width={64}
           height={64}
-          className="size-12 object-contain sm:size-16"
+          className="size-9 shrink-0 object-contain sm:size-16"
           priority
         />
-        <nav className="flex items-center gap-2 text-sm font-extrabold sm:gap-7 sm:text-base">
+        <nav className="flex items-center gap-0.5 text-xs font-extrabold sm:gap-7 sm:text-base">
           {example && (
-            <button className="motion-toggle grid size-9 place-items-center rounded-full hover:bg-white hover:text-primary"
+            <button
+              type="button"
+              className="motion-toggle grid size-11 place-items-center rounded-full hover:bg-white hover:text-primary active:scale-95 sm:size-10 dark:hover:bg-white/15 dark:hover:text-white"
               aria-label={t(paused ? "play" : "pause")} title={t(paused ? "play" : "pause")}
               onClick={() => setPaused(!paused)}>
               {paused ? <Play size={18} /> : <Pause size={18} />}
@@ -167,37 +186,37 @@ export function LandingBoard(): React.JSX.Element {
           <details className="relative z-20">
             <summary
               aria-label={t("live")}
-              className="flex min-h-10 cursor-pointer list-none items-center gap-2 hover:text-primary"
+              className="grid size-11 cursor-pointer list-none place-items-center rounded-full hover:text-primary active:scale-95 md:flex md:size-auto md:min-h-10 md:gap-2"
             >
               <Users size={20} />
               <span className="hidden md:inline">{t("live")}</span>
             </summary>
-            <p className="absolute end-0 top-full mt-2 w-60 rounded-xl bg-white p-5 font-semibold text-slate-800 shadow-lg max-md:fixed max-md:inset-x-5 max-md:top-16 max-md:w-auto">
+            <p className="absolute end-0 top-full z-30 mt-2 w-60 rounded-xl bg-white p-5 font-semibold text-slate-800 shadow-lg max-md:fixed max-md:inset-x-5 max-md:top-[calc(4.25rem+env(safe-area-inset-top))] max-md:w-auto dark:bg-[#1a1f33] dark:text-slate-100 dark:ring-1 dark:ring-white/10">
               {t("help")}
             </p>
           </details>
           <Link
             href="/"
             locale={ar ? "en" : "ar"}
-            className="flex items-center gap-2 py-2 hover:text-primary"
+            className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-1 text-[11px] hover:text-primary sm:px-0 sm:text-base"
           >
             <Globe2 size={18} className="hidden sm:block" />
             {ar ? "English" : "العربية"}
           </Link>
           <Link
             href="/board"
-            className="flex items-center gap-2 rounded-xl bg-primary px-3 py-3 text-white hover:bg-primary/90 sm:px-5"
+            className="flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-primary px-2.5 py-2 text-[11px] text-white hover:bg-primary/90 active:scale-[0.98] sm:px-5 sm:py-3 sm:text-base"
           >
             {t("open")}
             <ArrowRight size={19} className="hidden sm:block rtl:rotate-180" />
           </Link>
         </nav>
       </header>
-      <div className="px-4 text-center">
-        <h1 className="text-[clamp(1.75rem,4vw,3.6rem)] leading-tight font-extrabold tracking-tight rtl:tracking-normal">
+      <div className="landing-hero px-4 text-center">
+        <h1 className="text-[clamp(1.5rem,5.5vw,3.6rem)] leading-tight font-extrabold tracking-tight rtl:tracking-normal">
           {t("title")}
         </h1>
-        <p className="trail-caption mt-2 text-sm font-semibold sm:text-lg">
+        <p className="trail-caption landing-sub mx-auto mt-1 max-w-md text-balance text-[13px] leading-snug font-semibold sm:mt-2 sm:max-w-none sm:text-lg">
           {t("sub")}
         </p>
       </div>
@@ -205,29 +224,34 @@ export function LandingBoard(): React.JSX.Element {
         {example && <TrailMotion layer="sky" />}
         <canvas ref={paper} className="absolute size-full" hidden={!example} />
         {example && <TrailMotion layer="trail" x={tentX} y={tentY} />}
-        {example && pieces.map((kind) => {
+        {example && measured && pieces.map((kind) => {
           const sun = kind === "sun";
-          const originX = sun ? (size.width < 700 ? 354 : 293) : 315;
           const position = moving?.kind === kind ? moving.position : scene[kind];
-          const w = (sun ? 200 : 260) * scale;
-          const h = (sun ? 200 : 180) * scale;
-          const x = position.x ? position.x * size.width : size.width / 2 + (originX - 600) * scale;
-          const y = position.y ? position.y * size.height : size.height / 2 + ((sun ? 141 : 393) - 275) * scale;
+          const w = sun ? sunW : 260 * scale;
+          const h = sun ? sunH : 180 * scale;
+          const x = sun
+            ? sunLeft
+            : Math.max(w / 2, Math.min(size.width - w / 2, position.x ? position.x * size.width : size.width / 2 + (315 - 600) * scale));
+          const y = sun
+            ? sunTop
+            : Math.max(h / 2, Math.min(size.height - h / 2, position.y ? position.y * size.height : size.height / 2 + (393 - 275) * scale));
           return (
             <button
               key={kind}
               data-piece={kind}
+              data-beckon={sun && showSunCue ? "true" : undefined}
               aria-label={t(kind)}
               title={t(kind)}
               disabled={tool !== "pen"}
               className="absolute z-10 -translate-1/2 cursor-grab touch-none rounded-xl hover:outline-2 hover:outline-dashed hover:outline-primary/50 active:cursor-grabbing disabled:pointer-events-none"
               style={{
                 width: w, height: h,
-                left: Math.max(w / 2, Math.min(size.width - w / 2, x)),
-                top: Math.max(h / 2, Math.min(size.height - h / 2, y)),
+                left: x,
+                top: y,
               }}
               onPointerDown={(e) => {
                 if (!e.isPrimary || e.button !== 0) return;
+                if (sun) setSunTouched(true);
                 e.currentTarget.setPointerCapture(e.pointerId);
                 press.current = { x: e.clientX, y: e.clientY };
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -240,6 +264,7 @@ export function LandingBoard(): React.JSX.Element {
               onKeyDown={(e) => {
                 if (!e.key.startsWith("Arrow")) return;
                 e.preventDefault();
+                if (sun) setSunTouched(true);
                 const dx = e.key === "ArrowLeft" ? -10 : e.key === "ArrowRight" ? 10 : 0;
                 const dy = e.key === "ArrowUp" ? -10 : e.key === "ArrowDown" ? 10 : 0;
                 commit({ ...scene, [kind]: {
@@ -252,6 +277,50 @@ export function LandingBoard(): React.JSX.Element {
             </button>
           );
         })}
+        {example && measured && showSunCue && (
+          <button
+            type="button"
+            disabled={tool !== "pen"}
+            aria-label={t("sun")}
+            title={t("demo")}
+            onClick={() => togglePiece("sun")}
+            className="sun-cue absolute flex min-h-11 items-center gap-1 rounded-xl px-2 py-1 text-left transition-transform hover:scale-105 disabled:pointer-events-none disabled:opacity-40"
+            style={{
+              left: Math.max(8, Math.min(size.width - 140, sunLeft + sunW * 0.42)),
+              top: Math.max(8, sunTop - sunH * 0.24),
+            }}
+          >
+            <svg
+              width="34"
+              height="42"
+              viewBox="0 0 42 52"
+              fill="none"
+              aria-hidden
+              className="w-6 shrink-0 sm:w-8"
+            >
+              <path
+                d="M6 6 Q26 12 24 44"
+                stroke="currentColor"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeDasharray="5 5"
+              />
+              <path
+                d="M15 35 L24 45 L33 34"
+                stroke="currentColor"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span
+              dir={ar ? "rtl" : "ltr"}
+              className="whitespace-nowrap text-base leading-tight font-bold sm:text-2xl"
+            >
+              {t("pullSun")}
+            </span>
+          </button>
+        )}
 
         {example && (
           <div
@@ -296,7 +365,7 @@ export function LandingBoard(): React.JSX.Element {
           aria-label={t("demo")}
           data-drawing=""
           viewBox="0 0 1200 550"
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid slice"
           className="absolute size-full touch-none cursor-crosshair"
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return;
@@ -314,9 +383,9 @@ export function LandingBoard(): React.JSX.Element {
           ))}
         </svg>
       </div>
-      <div className="mx-auto flex flex-col items-center gap-3 pb-5 sm:pb-8">
+      <div className="landing-dock mx-auto flex w-full flex-col items-center gap-2 px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:gap-3 sm:pb-8">
         <div
-          className="palette flex items-center rounded-2xl bg-white p-1 sm:gap-1 sm:p-2"
+          className="palette flex items-center rounded-2xl bg-white p-1 sm:gap-1 sm:p-2 dark:bg-[#1a1f33] dark:text-slate-100 dark:ring-1 dark:ring-white/10"
           dir="ltr"
         >
           {(Object.keys(tools) as DemoTool[]).map((key) => {
@@ -334,7 +403,7 @@ export function LandingBoard(): React.JSX.Element {
               </button>
             );
           })}
-          <div className="mx-1 h-6 border-s border-slate-200" />
+          <div className="mx-1 h-6 border-s border-slate-200 dark:border-slate-700" />
           {INKS.map((ink, i) => (
             <button
               key={ink}
@@ -346,11 +415,11 @@ export function LandingBoard(): React.JSX.Element {
                 style={{ backgroundColor: ink }}
                 className="grid size-6 place-items-center rounded-full"
               >
-                {color === i && <Check size={16} className="text-white" />}
+                {color === i && <Check size={16} className={i === 0 ? "text-white dark:text-slate-900" : "text-white"} />}
               </span>
             </button>
           ))}
-          <div className="mx-1 h-6 border-s border-slate-200" />
+          <div className="mx-1 h-6 border-s border-slate-200 dark:border-slate-700" />
           <button
             disabled={step === 0}
             aria-label={t("undo")}
@@ -369,7 +438,7 @@ export function LandingBoard(): React.JSX.Element {
           </button>
           
         </div>
-        <p aria-live="polite" className="trail-caption px-3 text-center text-sm font-semibold">{t(example ? dusk ? "dusk" : "demo" : "blankHint")}</p>
+        <p aria-live="polite" className="trail-caption px-2 text-center text-xs font-semibold sm:px-3 sm:text-sm">{t(example ? dusk ? "dusk" : "demo" : "blankHint")}</p>
       </div>
     </main>
   );

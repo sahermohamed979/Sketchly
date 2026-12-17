@@ -1,6 +1,7 @@
 import rough from "roughjs";
 
-export const INKS = ["#202941", "#375cf6", "#ee5146", "#108364"] as const;
+const BASE_INK = "#202941";
+export const INKS = ["var(--landing-ink)", "#375cf6", "#ee5146", "#108364"] as const;
 
 type Pair = [number, number];
 
@@ -8,6 +9,7 @@ export function drawTrail(
   canvas: HTMLCanvasElement,
   width: number,
   height: number,
+  dark = false,
 ): void {
   const ratio = Math.min(window.devicePixelRatio, 2);
   canvas.width = width * ratio;
@@ -20,7 +22,28 @@ export function drawTrail(
   ctx.scale(scale * ratio, scale * ratio);
   ctx.translate((width / scale - 1200) / 2, (height / scale - 550) / 2);
   const rc = rough.canvas(canvas);
-  const [ink] = INKS;
+  const palette = dark
+    ? {
+        ink: "#94a3b8",
+        mountains: ["#1e2942", "#1c263f", "#243252"] as const,
+        shadowFill: "#141c30",
+        shadowHatch: "#32487a",
+        snow: "#cbd8f0",
+        groundFill: "#151b2d",
+        pineFill: "#2d7a5e",
+        grass: "#34a87e",
+      }
+    : {
+        ink: BASE_INK,
+        mountains: ["#deecff", "#daeaff", "#c3dcff"] as const,
+        shadowFill: "#94baff",
+        shadowHatch: "#608eee",
+        snow: "white",
+        groundFill: "white",
+        pineFill: "#84dfb3",
+        grass: "#208463",
+      };
+  const { ink } = palette;
   let seed = 20;
   const pen = { stroke: ink, strokeWidth: 2.6, roughness: 1.3 };
   function line(points: Pair[], stroke: string = ink): void {
@@ -57,8 +80,8 @@ export function drawTrail(
       [x + w * 0.28, y + h],
       right,
     ];
-    shape(shadow, "#94baff");
-    shade(shadow, "#608eee");
+    shape(shadow, palette.shadowFill);
+    shade(shadow, palette.shadowHatch);
     shape(
       [
         apex,
@@ -70,19 +93,19 @@ export function drawTrail(
         [x - w * 0.21, y + h * 0.3],
         [x - w * 0.38, y + h * 0.38],
       ],
-      "white",
+      palette.snow,
     );
   }
-  mountain(457, 197, 206, 222, "#deecff");
-  mountain(809, 181, 208, 235, "#daeaff");
-  mountain(651, 107, 260, 315, "#c3dcff");
+  mountain(457, 197, 206, 222, palette.mountains[0]);
+  mountain(809, 181, 208, 235, palette.mountains[1]);
+  mountain(651, 107, 260, 315, palette.mountains[2]);
   line([
     [651, 108],
     [650, 33],
   ]);
   rc.path(
     "M78 433 Q245 366 411 400 Q539 431 692 396 Q930 351 1133 430 Q1180 465 1060 478 Q870 493 703 505 Q465 529 243 494 Q24 473 78 433Z",
-    { fill: "white", fillStyle: "solid", stroke: "none", seed: 53 },
+    { fill: palette.groundFill, fillStyle: "solid", stroke: "none", seed: 53 },
   );
   rc.path("M78 433 Q245 366 411 400 Q539 431 692 396 Q930 351 1133 430", {
     ...pen,
@@ -110,7 +133,7 @@ export function drawTrail(
         [12, -60],
         [21, -59],
       ],
-      "#84dfb3",
+      palette.pineFill,
     );
     line([
       [0, -68],
@@ -138,7 +161,7 @@ export function drawTrail(
         [x, y],
         [x + 6, y - 14],
       ],
-      "#208463",
+      palette.grass,
     );
   }
 }
@@ -150,7 +173,7 @@ export function drawPiece(canvas: HTMLCanvasElement, kind: "sun" | "tent"): void
   canvas.height = kind === "sun" ? 400 : 360;
   ctx.scale(2, 2);
   const rc = rough.canvas(canvas);
-  const ink = INKS[0];
+  const ink = BASE_INK;
   const pen = { stroke: ink, strokeWidth: 2.6, roughness: 1.3 };
   let seed = 140;
   function line(points: Pair[], stroke: string = ink): void {
