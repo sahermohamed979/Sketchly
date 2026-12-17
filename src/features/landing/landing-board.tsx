@@ -367,15 +367,7 @@ export function LandingBoard(): React.JSX.Element {
           >
             <Redo2 size={20} />
           </button>
-          <button
-            aria-label={t(example ? "blank" : "reset")}
-            title={t(example ? "blank" : "reset")}
-            onClick={() => {
-              commit(example ? { ...INITIAL_SCENE, example: false } : INITIAL_SCENE);
-            }}
-          >
-            {example ? <Trash2 size={19} /> : <RotateCcw size={19} />}
-          </button>
+          
         </div>
         <p aria-live="polite" className="trail-caption px-3 text-center text-sm font-semibold">{t(example ? dusk ? "dusk" : "demo" : "blankHint")}</p>
       </div>
