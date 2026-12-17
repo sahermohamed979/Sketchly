@@ -143,7 +143,9 @@ export function LandingBoard(): React.JSX.Element {
   }, [history.length]);
 
   const pieceRefs = {
-    sun: useCallback((node: HTMLCanvasElement | null): void => { if (node) drawPiece(node, "sun"); }, []),
+    sun: useCallback((node: HTMLCanvasElement | null): void => {
+      if (node) drawPiece(node, "sun", isDark);
+    }, [isDark]),
     tent: useCallback((node: HTMLCanvasElement | null): void => { if (node) drawPiece(node, "tent"); }, []),
   };
 
@@ -163,6 +165,7 @@ export function LandingBoard(): React.JSX.Element {
   const sunRawY = sunPosition.y ? sunPosition.y * size.height : size.height / 2 + (141 - 275) * scale;
   const sunLeft = Math.max(sunW / 2, Math.min(size.width - sunW / 2, sunRawX));
   const sunTop = Math.max(sunH / 2, Math.min(size.height - sunH / 2, sunRawY));
+  const darkScene = measured && isDark;
 
   return (
     <main data-dusk={dusk} className="landing relative flex h-dvh min-h-[340px] w-full flex-col overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
@@ -244,6 +247,7 @@ export function LandingBoard(): React.JSX.Element {
         {example && <TrailMotion layer="trail" x={tentX} y={tentY} />}
         {example && measured && pieces.map((kind) => {
           const sun = kind === "sun";
+          const pieceLabel = sun && darkScene ? "moon" : kind;
           const position = moving?.kind === kind ? moving.position : scene[kind];
           const w = sun ? sunW : 260 * scale;
           const h = sun ? sunH : 180 * scale;
@@ -258,8 +262,8 @@ export function LandingBoard(): React.JSX.Element {
               key={kind}
               data-piece={kind}
               data-beckon={sun && showSunCue ? "true" : undefined}
-              aria-label={t(kind)}
-              title={t(kind)}
+              aria-label={t(pieceLabel)}
+              title={t(pieceLabel)}
               disabled={tool !== "pen"}
               className="absolute z-10 -translate-1/2 cursor-grab touch-none rounded-xl hover:outline-2 hover:outline-dashed hover:outline-primary/50 active:cursor-grabbing disabled:pointer-events-none"
               style={{
@@ -300,8 +304,8 @@ export function LandingBoard(): React.JSX.Element {
           <button
             type="button"
             disabled={tool !== "pen"}
-            aria-label={t("sun")}
-            title={t("demo")}
+            aria-label={t(darkScene ? "moon" : "sun")}
+            title={t(darkScene ? "demoDark" : "demo")}
             onClick={() => togglePiece("sun")}
             className="sun-cue absolute flex min-h-11 items-center gap-1 rounded-xl px-2 py-1 text-left transition-transform hover:scale-105 disabled:pointer-events-none disabled:opacity-40"
             style={{
@@ -336,7 +340,7 @@ export function LandingBoard(): React.JSX.Element {
               dir={ar ? "rtl" : "ltr"}
               className="whitespace-nowrap text-base leading-tight font-bold sm:text-2xl"
             >
-              {t("pullSun")}
+              {t(darkScene ? "pullMoon" : "pullSun")}
             </span>
           </button>
         )}
@@ -458,7 +462,7 @@ export function LandingBoard(): React.JSX.Element {
           </button>
           
         </div>
-        <p aria-live="polite" className="trail-caption px-2 text-center text-xs font-semibold sm:px-3 sm:text-sm">{t(example ? dusk ? "dusk" : "demo" : "blankHint")}</p>
+        <p aria-live="polite" className="trail-caption px-2 text-center text-xs font-semibold sm:px-3 sm:text-sm">{t(example ? dusk ? (darkScene ? "aurora" : "dusk") : (darkScene ? "demoDark" : "demo") : "blankHint")}</p>
       </div>
     </main>
   );

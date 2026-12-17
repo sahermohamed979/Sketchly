@@ -166,7 +166,7 @@ export function drawTrail(
   }
 }
 
-export function drawPiece(canvas: HTMLCanvasElement, kind: "sun" | "tent"): void {
+export function drawPiece(canvas: HTMLCanvasElement, kind: "sun" | "tent", dark = false): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   canvas.width = kind === "sun" ? 400 : 520;
@@ -183,6 +183,57 @@ export function drawPiece(canvas: HTMLCanvasElement, kind: "sun" | "tent"): void
     rc.polygon(points, { ...pen, fill, fillStyle: "solid", seed: ++seed });
   }
   if (kind === "sun") {
+    if (dark) {
+      ctx.save();
+      ctx.translate(100, 100);
+      ctx.rotate(-0.28);
+      ctx.translate(-100, -100);
+      rc.path("M 131 56 A 54 54 0 1 0 131 144 A 46 46 0 0 1 131 56 Z", {
+        ...pen,
+        stroke: "#d9c27e",
+        fill: "#fef3c7",
+        fillStyle: "solid",
+        seed: 41,
+      });
+      rc.circle(72, 92, 14, {
+        ...pen,
+        strokeWidth: 1.8,
+        stroke: "#d4b76a",
+        fill: "#f5df9c",
+        fillStyle: "solid",
+        seed: 42,
+      });
+      rc.circle(84, 122, 9, {
+        ...pen,
+        strokeWidth: 1.6,
+        stroke: "#d4b76a",
+        fill: "#f5df9c",
+        fillStyle: "solid",
+        seed: 43,
+      });
+      ctx.restore();
+      for (const [sx, sy, sr] of [
+        [144, 72, 7],
+        [158, 104, 5],
+        [136, 130, 4],
+      ] as const) {
+        rc.linearPath(
+          [
+            [sx - sr, sy],
+            [sx + sr, sy],
+          ],
+          { ...pen, strokeWidth: 2, stroke: "#bae6fd", seed: ++seed },
+        );
+        rc.linearPath(
+          [
+            [sx, sy - sr],
+            [sx, sy + sr],
+          ],
+          { ...pen, strokeWidth: 2, stroke: "#bae6fd", seed: ++seed },
+        );
+      }
+      return;
+    }
     ctx.translate(0, -41);
     const sunX = 100;
     rc.circle(sunX, 141, 108, {

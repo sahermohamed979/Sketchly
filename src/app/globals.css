@@ -36,7 +36,7 @@
     background: radial-gradient(#26304a 1px, transparent 1.15px) center / 22px 22px #0f1320;
   }
   .dark .landing ::selection { background: #2b3f8a; color: white; }
-  .dark .landing::before { background: linear-gradient(180deg, #0b1026 4%, #262e5c 38%, #8f4a53 70%, #1c192b 92%); }
+  .dark .landing::before { background: linear-gradient(180deg, #040b18 0%, #071e30 34%, #0d3b46 68%, #131c33 94%); }
   .dark .landing[data-dusk] header img { filter: none; }
   .dark .landing .trail-art { color: #cbd5e1; }
   .dark .landing .trail-stars { opacity: .55; }
@@ -69,8 +69,9 @@
   }
   .landing [data-piece]:active { scale: 1.08; }
   .sun-cue { z-index: 12; color: #b45309; font-family: Caveat, Tajawal, cursive; text-shadow: 0 1px 8px rgba(253, 253, 255, 0.96), 0 0 14px rgba(253, 253, 255, 0.9); }
-  .dark .sun-cue { color: #fcd34d; text-shadow: 0 1px 10px rgba(15, 19, 32, 0.92); }
+  .dark .sun-cue { color: #7dd3fc; text-shadow: 0 1px 10px rgba(15, 19, 32, 0.92); }
   .landing [data-piece=sun][data-beckon=true]::after { content: ""; position: absolute; inset: 14%; border-radius: 9999px; border: 2.5px dashed #f59e0b; pointer-events: none; opacity: .65; }
+  .dark .landing [data-piece=sun][data-beckon=true]::after { border-color: #7dd3fc; }
   .landing :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
   .palette { box-shadow: 0 6px 26px #1c315623, 0 1px 4px #1c31561a; }
   .palette button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; }
@@ -119,9 +120,21 @@
   @media (hover: hover) {
     .palette button:enabled:hover { transform: translateY(-3px); }
   }
+  .trail-aurora { opacity: 0; transition: opacity .8s ease; }
+  .dark .landing[data-dusk=true] .trail-aurora { opacity: .88; }
+  .aurora-ribbon-1 { will-change: transform; animation: aurora-drift-a 11s ease-in-out infinite alternate; }
+  .aurora-ribbon-2 { will-change: transform; animation: aurora-drift-b 14s ease-in-out infinite alternate; }
+  .dark .landing [data-piece=sun] canvas { animation: float-moon 6s ease-in-out infinite alternate; }
+  .dark .landing[data-dusk=true] [data-piece=sun] canvas { filter: brightness(1.15) drop-shadow(0 0 28px #38bdf8) drop-shadow(0 0 12px #34d399); }
+  .dark .landing[data-dusk=true] [data-piece=tent] canvas { filter: drop-shadow(0 0 20px #fbbf24); }
+  .dark .landing[data-dusk=true] .shooting-star { fill: #a7f3d0; }
   .trail-cursor { left: 32%; top: 44%; will-change: left, top; animation: sketch-camp 9s ease-in-out infinite; }
   .trail-cursor:last-child { left: 67%; top: 69%; animation: sketch-summit 12s ease-in-out infinite; }
-  .landing[data-dusk] [data-paused=true] *, .landing[data-dusk] [data-paused=true] *::after { animation-play-state: paused; }
+  .landing[data-dusk] [data-paused=true] *,
+  .landing[data-dusk] [data-paused=true] *::after,
+  .dark .landing[data-dusk] [data-paused=true] *,
+  .dark .landing[data-dusk] [data-paused=true] *::after,
+  .dark .landing[data-dusk] [data-paused=true] [data-piece] canvas { animation-play-state: paused; }
   .trail-labels[data-paused=true] .trail-cursor { animation-play-state: paused; }
 }
 
@@ -137,6 +150,18 @@
 @keyframes turn-sun {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+@keyframes float-moon {
+  from { transform: translateY(-4px) rotate(-6deg); }
+  to { transform: translateY(4px) rotate(6deg); }
+}
+@keyframes aurora-drift-a {
+  from { transform: translateX(-28px) scaleY(.94); }
+  to { transform: translateX(34px) scaleY(1.08); }
+}
+@keyframes aurora-drift-b {
+  from { transform: translateX(30px) scaleY(1.06); }
+  to { transform: translateX(-26px) scaleY(.92); }
 }
 @keyframes sun-pulse {
   0% { transform: scale(.92); opacity: .7; }
