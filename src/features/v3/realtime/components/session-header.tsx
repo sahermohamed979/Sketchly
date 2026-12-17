@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Copy, Check, Users, Power } from "lucide-react";
+import { Copy, Check, Users, Power, QrCode } from "lucide-react";
+import { SessionShareDialog } from "./session-share-dialog";
 import { useTranslations } from "next-intl";
 import { Button } from "@/src/shared/components/ui/button";
 import { cn } from "@/src/shared/lib/utils";
@@ -45,6 +46,7 @@ export function SessionHeader({
 
   const [showParticipants, setShowParticipants] = useState(false);
   const [showEndDialog, setShowEndDialog] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const isMountedRef = useRef(true);
@@ -59,9 +61,11 @@ export function SessionHeader({
     };
   }, []);
 
+  const url = typeof window === "undefined" ? "" :
+    `${window.location.origin}/${locale}/session/${encodeURIComponent(joinToken)}`;
+
   const handleCopyLink = async () => {
-    if (typeof window === "undefined" || !joinToken) return;
-    const url = `${window.location.origin}/${locale}/session/${joinToken}`;
+    if (!url) return;
     await copyTextWithFeedback({
       text: url,
       writeText: (value) => navigator.clipboard.writeText(value),
@@ -170,7 +174,7 @@ export function SessionHeader({
         <Button
           variant="ghost"
           size="sm"
-          onClick={handleCopyLink}
+          onClick={() => setShareOpen(true)}
           className={cn(
             "h-7 rounded-lg",
             "px-1.5 sm:px-2",
@@ -178,22 +182,24 @@ export function SessionHeader({
             "text-xs",
             "text-muted-foreground hover:text-foreground",
           )}
+          title={t("shareSession")}
+          aria-label={t("shareSession")}
+        >
+          <QrCode className="size-4" />
+          <span className="hidden sm:inline">{t("share")}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="size-7 p-0"
+          onClick={handleCopyLink}
+          aria-label={copied ? t("linkCopied") : t("copySessionLink")}
           title={t("copySessionLink")}
         >
           {copied ? (
-            <>
-              <Check className="size-3.5 shrink-0 text-emerald-500" />
-
-              <span className="hidden sm:inline text-emerald-500">
-                {t("linkCopied")}
-              </span>
-            </>
+            <Check className="size-3.5 shrink-0 text-emerald-500" />
           ) : (
-            <>
-              <Copy className="size-3.5 shrink-0" />
-
-              <span className="hidden sm:inline">{t("share")}</span>
-            </>
+            <Copy className="size-3.5 shrink-0" />
           )}
         </Button>
 
@@ -222,6 +228,8 @@ export function SessionHeader({
           </>
         )}
       </header>
+
+      <SessionShareDialog open={shareOpen} url={url} onClose={() => setShareOpen(false)} />
 
       {/* Participant List Popover */}
       <ParticipantList

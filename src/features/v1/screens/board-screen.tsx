@@ -5,6 +5,7 @@ import { Loader } from "lucide-react";
 
 import { cn } from "@/src/shared/lib/utils";
 
+import { SelectionActions } from "@/src/features/v1/components/selection-actions";
 import { usePointerEvents } from "../hooks/use-pointer-events";
 import { usePersistedBoard } from "../hooks/use-persisted-board";
 import { useKeyboardShortcuts } from "../hooks/use-keyboard-shortcuts";
@@ -35,6 +36,7 @@ export function Board() {
 
   const {
     isPanning,
+    zoom,
     viewportGroupRef,
     screenToCanvas,
     getViewportCenter,
@@ -48,7 +50,7 @@ export function Board() {
   const { isHydrated } = usePersistedBoard();
   useKeyboardShortcuts();
 
-  const { pointerEventsProps } = usePointerEvents(
+  const { marquee, pointerEventsProps } = usePointerEvents(
     svgRef,
     (point) => {
       // Commit whatever's currently being edited BEFORE moving to the new
@@ -77,7 +79,7 @@ export function Board() {
     <main
       className={cn(
         "relative h-screen w-screen overflow-hidden",
-        activeTool === "hand"
+        isPanning || activeTool === "hand"
           ? isPanning
             ? "cursor-grabbing"
             : "cursor-grab"
@@ -107,6 +109,8 @@ export function Board() {
         ref={exportContainerRef}
       >
         <TextEditorOverlay
+          subscribe={subscribe}
+          getTransformSnapshot={getTransformSnapshot}
           ref={textEditorRef}
           placement={textPlacement}
           onClose={() => setTextPlacement(null)}
@@ -119,9 +123,13 @@ export function Board() {
           {...pointerEventsProps}
         >
           <SelectionOverlay getScale={getScale} />
+          {marquee && <rect {...marquee} fill="var(--primary)" fillOpacity={0.09}
+            stroke="var(--primary)" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
         </CanvasSvgLayer>
       </div>
-      <ZoomUndoButtons
+      <SelectionActions />
+        <ZoomUndoButtons
+          zoom={zoom}
         subscribe={subscribe}
         getTransformSnapshot={getTransformSnapshot}
       />

@@ -43,6 +43,7 @@ export function isPointInElement(
   switch (element.type) {
     case "rectangle":
     case "text":
+    case "sticky":
     case "image": {
       const box = getBoundingBox(element);
       return (
@@ -64,6 +65,20 @@ export function isPointInElement(
 
       return dist <= threshold + (element.strokeWidth || 2) / 2;
     }
+    case "triangle": {
+      const { x, y, width, height, strokeWidth } = element;
+      if (width <= 0 || height <= 0) return false;
+
+      const apex = x + width / 2;
+      const base = y + height;
+      const margin = threshold + strokeWidth / 2;
+      return (
+        (py >= y && py <= base && Math.abs(px - apex) <= width * (py - y) / (2 * height)) ||
+        distanceToLineSegment(px, py, apex, y, x, base) <= margin ||
+        distanceToLineSegment(px, py, apex, y, x + width, base) <= margin ||
+        distanceToLineSegment(px, py, x, base, x + width, base) <= margin
+      );
+    }
     case "diamond": {
       const box = getBoundingBox(element);
       const rx = box.width / 2;
@@ -71,10 +86,12 @@ export function isPointInElement(
       const cx = box.x + rx;
       const cy = box.y + ry;
       if (rx === 0 || ry === 0) return false;
-      const normalizedDist =
-        Math.pow((px - cx) / (rx + threshold), 2) +
-        Math.pow((py - cy) / (ry + threshold), 2);
-      return normalizedDist <= 1;
+      const dx = Math.abs(px - cx);
+      const dy = Math.abs(py - cy);
+      return (
+        dx / rx + dy / ry <= 1 ||
+        distanceToLineSegment(dx, dy, rx, 0, 0, ry) <= threshold + element.strokeWidth / 2
+      );
     }
     case "circle": {
       const box = getBoundingBox(element);

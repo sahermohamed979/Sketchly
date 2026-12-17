@@ -1,16 +1,21 @@
+import type { StickyElement } from "../schema/share.schema";
+
 export type Point = [number, number, number]; // [x, y, pressure]
 
 export type ToolName =
   | "select"
   | "pen"
   | "hand"
+  | "triangle"
   | "diamond"
   | "straightLine"
   | "rectangle"
   | "circle"
   | "arrow"
   | "text"
+  | "sticky"
   | "eraser"
+  | "laser"
   | "image";
 
 export type StrokeStyle = "solid" | "dashed" | "dotted";
@@ -20,6 +25,7 @@ export type TextAlign = "left" | "center" | "right";
 
 export interface BaseElement {
   id: string;
+  groupId?: string | null;
 }
 export interface HandElement extends BaseElement {
   type: "hand";
@@ -89,6 +95,8 @@ export interface EllipseElement extends BaseElement {
 
 export interface ArrowElement extends BaseElement {
   type: "arrow";
+  startId?: string | null;
+  endId?: string | null;
   points: [Point, Point];
   strokeColor: string;
   strokeWidth: number;
@@ -119,9 +127,11 @@ export interface ImageElement extends BaseElement {
 }
 
 export type Element =
+  | StickyElement
   | ImageElement
   | HandElement
   | FreehandElement
+  | (Omit<DiamondElement, "type"> & { type: "triangle" })
   | DiamondElement
   | StraightLineElement
   | RectangleElement

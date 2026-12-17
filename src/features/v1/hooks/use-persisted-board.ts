@@ -34,9 +34,8 @@ export function usePersistedBoard() {
         ]);
 
         if (!cancelled) {
-          if (savedElements && savedElements.length > 0) {
-            setElements(savedElements);
-          }
+          setElements(savedElements);
+          useBoardStore.temporal.getState().clear();
 
           // لو مفيش boardId محفوظ، نولّد UUID جديد وثابت لهذا الـ board
           setCurrentBoardId(savedSettings?.boardId ?? crypto.randomUUID());

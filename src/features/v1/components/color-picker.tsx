@@ -1,14 +1,13 @@
 "use client";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/src/shared/components/ui/dropdown-menu";
-import { Button } from "@/src/shared/components/ui/button";
+import { useState } from "react";
+
+import { Popover } from "@base-ui/react/popover";
+import { Sketch } from "@uiw/react-color";
 import { Pipette } from "lucide-react";
-import { EditableInput, Sketch } from "@uiw/react-color";
-import { useDebounce } from "use-debounce";
+
+import { Button } from "@/src/shared/components/ui/button";
+import { useBoardStore } from "../store/board-store";
 
 function getContrastColor(hex: string): string {
   if (!hex || hex === "transparent") return "text-foreground";
@@ -32,80 +31,76 @@ function getContrastColor(hex: string): string {
   return brightness > 145 ? "text-zinc-900" : "text-white";
 }
 
-export default function ColorPicker({
+export function ColorPicker({
+  label,
   currentStrokeColor,
   handleStrokeColorChange,
 }: {
+  label: string;
   currentStrokeColor: string;
   handleStrokeColorChange: (color: string) => void;
-}) {
-  const [debouncedColor] = useDebounce(currentStrokeColor, 500);
-  const iconColor = getContrastColor(currentStrokeColor);
+}): React.JSX.Element {
+  // Keep partial HEX input local while typing.
+  const [draft, setDraft] = useState<string | null>(null);
+  const color = /^#[0-9a-f]{6}$/i.test(currentStrokeColor) ? currentStrokeColor : "#1e1e1e";
+
+  function applyHex(raw: string): void {
+    const value = raw.replace(/^#/, "").trim();
+    if (/^[a-f0-9]{6}$/i.test(value)) handleStrokeColorChange("#" + value);
+    else if (/^[a-f0-9]{3}$/i.test(value)) {
+      handleStrokeColorChange("#" + Array.from(value, (c) => c + c).join(""));
+    }
+    setDraft(null);
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            className="h-6 w-6 cursor-pointer rounded-full border border-border p-0 transition-transform hover:scale-105"
-            style={{ backgroundColor: currentStrokeColor }}
-          />
-        }
+    <Popover.Root onOpenChange={(open) => {
+      if (open) return;
+      setDraft(null);
+      if (useBoardStore.getState().currentElement?.type === "sticky") {
+        requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-note-id] textarea")?.focus());
+      }
+    }}>
+      <Popover.Trigger
+        aria-label={label}
+        title={label}
+        render={<Button type="button" className="size-6 rounded-full border p-0" style={{ backgroundColor: currentStrokeColor }} />}
       >
-        <Pipette size={14} className={iconColor} />
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent
-        align="start"
-        className="w-auto p-0 border-0 bg-card"
-      >
-        <Sketch
-          color={currentStrokeColor}
-          onChange={(color) => handleStrokeColorChange(color.hex)}
-        />
-        <div
-          className="px-2 py-1 bg-card border-t border-border"
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <EditableInput
-            label="#"
-            placement="left"
-            value={debouncedColor.replace(/^#/, "")}
-            labelStyle={{
-              color: "hsl(var(--muted-foreground))",
-              fontWeight: 600,
-              fontSize: "13px",
-              marginRight: "4px",
-              userSelect: "none",
-            }}
-            inputStyle={{
-              color: "hsl(var(--foreground))",
-              fontFamily: "monospace",
-              textTransform: "uppercase",
-              fontSize: "12px",
-              padding: "4px 6px",
-              borderRadius: "6px",
-              border: "1px solid hsl(var(--border))",
-              boxShadow: "none",
-              backgroundColor: "hsl(var(--background))",
-            }}
-            onChange={(e, val) => {
-              const raw =
-                typeof val === "string" ? val : e?.target?.value || "";
-              const hex = raw.replace(/^#/, "").trim();
-
-              if (/^[0-9A-Fa-f]{6}$/.test(hex)) {
-                handleStrokeColorChange(`#${hex}`);
-              } else if (/^[0-9A-Fa-f]{3}$/.test(hex)) {
-                handleStrokeColorChange(
-                  `#${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`,
-                );
-              }
-            }}
-          />
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <Pipette size={14} className={getContrastColor(currentStrokeColor)} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={6} className="z-50">
+          <Popover.Popup data-note-style="" dir="ltr" className="max-h-[var(--available-height)] overflow-auto rounded-xl border bg-card shadow-lg outline-none">
+            <Sketch
+              color={color}
+              disableAlpha
+              editableDisable={false}
+              onChange={({ hex }) => {
+                setDraft(null);
+                handleStrokeColorChange(hex);
+              }}
+            />
+            <label className="flex items-center gap-2 p-2 text-xs">
+              HEX
+              <input
+                className="w-32 rounded border bg-background p-1 font-mono uppercase"
+                value={draft ?? color}
+                maxLength={7}
+                onFocus={(event) => event.target.select()}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft(value);
+                  if (/^#?[a-f0-9]{6}$/i.test(value)) applyHex(value);
+                }}
+                onBlur={() => { if (draft !== null) applyHex(draft); }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+              />
+            </label>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

@@ -12,6 +12,7 @@ export interface BoundingBox {
  */
 export function getBoundingBox(element: Element): BoundingBox {
   switch (element.type) {
+    case "sticky":
     case "rectangle":
     case "circle": 
      case "image":{
@@ -22,6 +23,7 @@ export function getBoundingBox(element: Element): BoundingBox {
       return { x: minX, y: minY, width, height };
     }
 
+    case "triangle":
     case "diamond": {
       const minX = Math.min(element.x, element.x + element.width);
       const minY = Math.min(element.y, element.y + element.height);

@@ -4,6 +4,128 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@layer components {
+  .landing {
+    --primary: #3155df;
+    --rose-ink: #d63556;
+    color: #1c253c;
+    background: radial-gradient(#dce2ef 1px, transparent 1.15px) center / 22px 22px #fdfdff;
+    font-family: Nunito, Tajawal, sans-serif;
+    container-type: inline-size;
+  }
+  .landing ::selection { background: #cddaff; }
+  .landing::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, #172149 4%, #4b548f 35%, #ffac86 66%, #ffedd5 88%);
+    opacity: 0;
+  }
+  .landing { isolation: isolate; }
+  .landing[data-dusk=true]::before, .landing[data-dusk=true] .trail-stars { opacity: 1; }
+  .landing[data-dusk=true] header, .landing[data-dusk=true] h1,
+  .landing[data-dusk=true] h1 + p, .landing[data-dusk=true] .trail-art { color: white; }
+  .landing:not([data-dusk=true]) header img { filter: invert(1); }
+  .landing .trail-labels > span:first-child { color: var(--primary); }
+  .landing [data-piece=sun] { z-index: 11; }
+  .landing .trail-labels { z-index: 12; }
+  .landing [data-piece]:active { z-index: 13; }
+  .landing [data-drawing] > * { pointer-events: none; }
+  .landing[data-dusk=true] .trail-labels > span:first-child { color: white; }
+  .landing[data-dusk=true] [data-piece=sun] canvas { filter: sepia(.5) saturate(3) hue-rotate(-24deg) drop-shadow(0 0 24px #ffd690); }
+  .trail-caption { color: #465470; }
+  .trail-cloud { stroke: #7096d8; fill: white; }
+  .trail-stars, .trail-progress { opacity: 0; }
+  .shooting-star { opacity: 0; }
+  .trail-art { height: auto; }
+  .landing [data-piece] { transition: scale .2s, filter .2s; }
+  .landing [data-piece]:hover { scale: 1.05; filter: drop-shadow(0 6px 6px #17214920); }
+  .landing [data-piece]:active { scale: 1.08; }
+  .landing :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+  .palette { box-shadow: 0 6px 26px #1c315623, 0 1px 4px #1c31561a; }
+  .palette button { display: grid; place-items: center; width: min(8vw, 44px); height: 44px; border-radius: 10px; }
+  @media (width < 480px) {
+    .palette { max-width: 290px; flex-wrap: wrap; justify-content: center; }
+    .palette button { width: 40px; height: 38px; }
+    .palette > div { display: none; }
+    .palette button:nth-of-type(n+5):nth-of-type(-n+8) { order: 1; width: 62px; }
+  }
+  .palette button:hover:enabled:not([aria-pressed="true"]) { background-color: #e8edff; }
+  .palette button:disabled { opacity: .4; }
+  .landing > div[dir=ltr] { container-type: size; }
+  .trail-labels, .trail-art {
+    width: min(97.56cqw,216.216cqh);
+    aspect-ratio: 1200 / 550;
+    font: 700 clamp(22px, 3cqw, 40px) Caveat, Tajawal, cursive;
+    white-space: nowrap;
+  }
+  @media (width < 700px) {
+    .trail-labels, .trail-art { width: min(137.14cqw,216.216cqh); }
+    .trail-cursor { scale: .8; transform-origin: 0 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .landing::before, .trail-stars, .landing header, .landing h1, .trail-caption { transition: opacity .65s, color .5s; }
+    .landing [data-piece=sun] canvas { transition: filter .45s; }
+    .trail-cloud { animation: cloud-drift 9s ease-in-out infinite alternate; }
+    .trail-art g:nth-child(odd) .trail-cloud { animation-delay: -6s; }
+    .trail-birds { animation: soar 7s ease-in-out infinite alternate; }
+    .landing[data-dusk=true] .shooting-star { animation: falling-star 5s ease-out infinite; }
+    .landing [data-piece]:not(:active) { transition: left .55s ease, top .55s ease, scale .2s, filter .2s; }
+    .landing h1 { animation: welcome .55s ease-out both; }
+    .landing .palette { animation: welcome .6s .18s ease-out both; }
+    .summit-flag { transform-origin: 650px 49px; animation: wave-flag 2.2s ease-in-out infinite alternate; }
+    .summit-sparks { transform-origin: 650px 33px; animation: summit 6s ease-out infinite; }
+    .trail-progress { animation: climb 6s ease-in-out infinite; }
+    [data-piece=sun] canvas { animation: turn-sun 56s linear infinite; }
+    .landing[data-dusk] [data-paused=true] * { animation-play-state: paused; }
+    .palette button:enabled { transition: transform .2s; }
+    .palette button:enabled:hover { transform: translateY(-3px); }
+    .trail-cursor { animation: sketch-camp 9s ease-in-out infinite; }
+    .trail-cursor:last-child { animation: sketch-summit 12s ease-in-out infinite; }
+    .trail-labels[data-paused=true] .trail-cursor { animation-play-state: paused; }
+  }
+  @keyframes welcome { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes falling-star {
+    0%, 9% { transform: translate(940px, -40px); opacity: 0; }
+    13% { opacity: 1; }
+    27%, 100% { transform: translate(390px, 180px); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .landing .motion-toggle { display: none; }
+    .landing [data-piece] { transition: none; }
+  }
+  @keyframes turn-sun { to { transform: rotate(360deg); } }
+  @keyframes cloud-drift { from { transform: translateX(-25px); } to { transform: translateX(32px); } }
+  @keyframes soar { to { transform: translate(52px, -25px); } }
+  @keyframes wave-flag { from { transform: skewY(-4deg); } to { transform: skewY(8deg) scaleX(.86); } }
+  @keyframes climb {
+    0%, 10% { stroke-dashoffset: 1; opacity: 0; }
+    16% { opacity: 1; }
+    72% { stroke-dashoffset: 0; opacity: 1; }
+    91%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes summit {
+    0%, 65%, 100% { transform: scale(.45); opacity: 0; }
+    74%, 84% { transform: scale(1.15); opacity: 1; }
+  }
+  @keyframes sketch-camp {
+    0%, 100% { left: 32%; top: 44%; }
+    18%, 24% { left: 24%; top: 58%; }
+    38% { left: 19%; top: 79%; }
+    57%, 64% { left: 35%; top: 80%; }
+    79% { left: 27%; top: 61%; }
+  }
+  @keyframes sketch-summit {
+    0%, 100% { left: 67%; top: 69%; }
+    14%, 20% { left: 53%; top: 76%; }
+    32% { left: 50%; top: 62%; }
+    48% { left: 54%; top: 45%; }
+    62%, 69% { left: 53%; top: 24%; }
+    84% { left: 63%; top: 48%; }
+  }
+}
+
 @theme inline {
   --color-bg-0: var(--bg-0);
   --color-bg-1: var(--bg-1);

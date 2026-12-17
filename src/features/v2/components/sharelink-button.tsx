@@ -19,7 +19,7 @@ export default function ShareLinkButton({
   }
 
   return (
-    <DialogContent className="md:max-w-xl w-screen h-fit gap-0 rounded-2xl p-6 text-center flex flex-col items-center gap-6">
+    <DialogContent className="md:max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl p-5 text-center flex flex-col items-center gap-4">
       <DialogHeader className="items-center gap-3">
         <DialogTitle className="text-xl font-semibold text-primary sm:text-2xl">
           {t("shareableLink")}

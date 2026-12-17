@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBoardStore } from "../store/board-store";
+import type { BoundingBox } from "../lib/bounding-box";
+import { connect, followShapes } from "../lib/connectors";
+import { insideBox, members, offsetElement } from "../lib/selection";
 import { generateId } from "../lib/id";
+import { createSticky } from "../lib/sticky";
 import { isPointInElement } from "../lib/hit-test";
 import type { Element, Point } from "../types/element.types";
 
@@ -82,6 +86,19 @@ export function completePointerUp({
   // Resume history tracking
   useBoardStore.temporal.getState().resume();
 
+  // Keep one undo step for a drag without reverting unrelated remote edits.
+  if (refs.dragOffsetsRef.current.length) {
+    const originals = new Map(refs.dragOffsetsRef.current.map((item) => [item.id, item.initialElement]));
+    const elements = useBoardStore.getState().elements;
+    if (elements.some((el) => originals.has(el.id) && originals.get(el.id) !== el)) {
+      const before = followShapes(elements.map((el) => originals.get(el.id) ?? el));
+      useBoardStore.temporal.setState((history) => ({
+        pastStates: [...history.pastStates.slice(-49), { elements: before }],
+        futureStates: [],
+      }));
+    }
+  }
+
   // Release pointer capture
   releaseCapture?.();
 
@@ -89,8 +106,13 @@ export function completePointerUp({
   if (current) {
     // Validate minimum size to avoid phantom elements
     let isValid = true;
-    if (current.type === "rectangle" || current.type === "circle") {
-      isValid = current.width > 2 || current.height > 2;
+    if (
+      current.type === "triangle" ||
+      current.type === "diamond" ||
+      current.type === "rectangle" ||
+      current.type === "circle"
+    ) {
+      isValid = current.width > 2 && current.height > 2;
     } else if (current.type === "arrow") {
       const [p1, p2] = current.points;
       isValid = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) > 4;
@@ -102,7 +124,7 @@ export function completePointerUp({
     }
 
     if (isValid) {
-      addElement(current);
+      addElement(current.type === "arrow" ? connect(current, useBoardStore.getState().elements) : current);
     }
     setCurrentElement(null);
   }
@@ -136,6 +158,9 @@ export function usePointerEvents(
 
   // Interaction tracking refs
   const isPointerDownRef = useRef(false);
+  const [marquee, setMarquee] = useState<BoundingBox | null>(null);
+  const selectionBase = useRef<string[] | null>(null);
+  const activePointerId = useRef<number | null>(null);
   const startPointRef = useRef<Point | null>(null);
   const freehandPointsRef = useRef<Point[]>([]);
   const dragOffsetsRef = useRef<DragOffset[]>([]);
@@ -161,8 +186,19 @@ export function usePointerEvents(
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      if (!e.isPrimary || e.button !== 0 || activePointerId.current !== null) return;
       const point = getCoordinates(e);
-      if (activeTool === "hand") {
+      const store = useBoardStore.getState();
+      if (store.currentElement?.type === "sticky") {
+        if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
+        return;
+      }
+      if (activeTool === "sticky") {
+        e.preventDefault();
+        setCurrentElement(createSticky(point, store));
+        return;
+      }
+      if (activeTool === "hand" || activeTool === "laser") {
         return;
       }
       // Text tool opens editor at clicked location without pointer capture
@@ -184,6 +220,7 @@ export function usePointerEvents(
         }
       }
 
+      activePointerId.current = e.pointerId;
       isPointerDownRef.current = true;
       startPointRef.current = point;
 
@@ -204,16 +241,22 @@ export function usePointerEvents(
           setCurrentElement(newEl);
           break;
         }
+        case "rectangle":
+        case "circle":
+        case "triangle":
         case "diamond": {
           const newEl: Element = {
             id: generateId(),
-            type: "diamond",
+            type: activeTool,
             x: point[0],
             y: point[1],
             width: 0,
             height: 0,
             strokeColor,
             fillColor,
+            strokeStyle: store.strokeStyle,
+            fillStyle: store.fillStyle,
+            roughness: store.roughness,
             strokeWidth,
           };
           setCurrentElement(newEl);
@@ -227,6 +270,8 @@ export function usePointerEvents(
             y1: point[1],
             x2: point[0],
             y2: point[1],
+            strokeStyle: store.strokeStyle,
+            roughness: store.roughness,
             strokeColor,
             strokeWidth,
           };
@@ -234,42 +279,11 @@ export function usePointerEvents(
           setCurrentElement(newEl);
           break;
         }
-        case "rectangle": {
-          const newEl: Element = {
-            id: generateId(),
-            type: "rectangle",
-            x: point[0],
-            y: point[1],
-            width: 0,
-            height: 0,
-            strokeColor,
-            fillColor,
-            strokeWidth,
-          };
-          setCurrentElement(newEl);
-          break;
-        }
-
-        case "circle": {
-          const newEl: Element = {
-            id: generateId(),
-            type: "circle",
-            x: point[0],
-            y: point[1],
-            width: 0,
-            height: 0,
-            strokeColor,
-            fillColor,
-            strokeWidth,
-          };
-          setCurrentElement(newEl);
-          break;
-        }
-
         case "arrow": {
           const newEl: Element = {
             id: generateId(),
             type: "arrow",
+            strokeStyle: store.strokeStyle,
             points: [point, point],
             strokeColor,
             strokeWidth,
@@ -290,7 +304,12 @@ export function usePointerEvents(
 
           if (hitElement) {
             const isAlreadySelected = selectedIds.includes(hitElement.id);
-            const targetIds = isAlreadySelected ? selectedIds : [hitElement.id];
+            const clicked = members(currentElements, [hitElement.id]);
+            if (e.shiftKey && isAlreadySelected) {
+              setSelectedIds(selectedIds.filter((id) => !clicked.includes(id)));
+              break;
+            }
+            const targetIds = isAlreadySelected ? selectedIds : e.shiftKey ? [...selectedIds, ...clicked] : clicked;
             setSelectedIds(targetIds);
 
             // Record initial positions for dragging
@@ -299,10 +318,11 @@ export function usePointerEvents(
               .filter((el) => targetIds.includes(el.id))
               .map((el) => ({
                 id: el.id,
-                initialElement: JSON.parse(JSON.stringify(el)),
+                initialElement: el,
               }));
           } else {
-            setSelectedIds([]);
+            selectionBase.current = e.shiftKey ? selectedIds : [];
+            setSelectedIds(selectionBase.current);
             dragOffsetsRef.current = [];
             dragOriginRef.current = null;
           }
@@ -341,6 +361,8 @@ export function usePointerEvents(
     (point: Point) => {
       switch (activeTool) {
         case "pen": {
+          const last = freehandPointsRef.current.at(-1);
+          if (last && last[0] === point[0] && last[1] === point[1]) return;
           freehandPointsRef.current.push(point);
           const current = useBoardStore.getState().currentElement;
           if (current && current.type === "freehand") {
@@ -353,6 +375,7 @@ export function usePointerEvents(
         }
 
         case "rectangle":
+        case "triangle":
         case "diamond":
         case "circle": {
           const start = startPointRef.current;
@@ -368,6 +391,7 @@ export function usePointerEvents(
             current &&
             (current.type === "rectangle" ||
               current.type === "circle" ||
+              current.type === "triangle" ||
               current.type === "diamond")
           ) {
             setCurrentElement({
@@ -414,62 +438,30 @@ export function usePointerEvents(
         }
 
         case "select": {
+          if (selectionBase.current && startPointRef.current) {
+            const [x, y] = startPointRef.current;
+            const box = {
+              x: Math.min(x, point[0]), y: Math.min(y, point[1]),
+              width: Math.abs(point[0] - x), height: Math.abs(point[1] - y),
+            };
+            setMarquee(box);
+            const ids = insideBox(useBoardStore.getState().elements, box);
+            setSelectedIds([...new Set([...selectionBase.current, ...ids])]);
+            return;
+          }
           if (!dragOriginRef.current || dragOffsetsRef.current.length === 0)
             return;
           const [origX, origY] = dragOriginRef.current;
           const dx = point[0] - origX;
           const dy = point[1] - origY;
 
-          const updates: Array<{ id: string; partial: Partial<Element> }> = [];
-
-          for (const item of dragOffsetsRef.current) {
-            const initial = item.initialElement;
-            if (
-              initial.type === "rectangle" ||
-              initial.type === "circle" ||
-              initial.type === "diamond" ||
-              initial.type === "text" ||
-              initial.type === "image"
-            ) {
-              updates.push({
-                id: item.id,
-                partial: {
-                  x: initial.x + dx,
-                  y: initial.y + dy,
-                },
-              });
-            } else if (initial.type === "arrow") {
-              const [p1, p2] = initial.points;
-              updates.push({
-                id: item.id,
-                partial: {
-                  points: [
-                    [p1[0] + dx, p1[1] + dy, p1[2]],
-                    [p2[0] + dx, p2[1] + dy, p2[2]],
-                  ],
-                },
-              });
-            } else if (initial.type === "freehand") {
-              const shiftedPoints = initial.points.map(
-                ([px, py, pr]) => [px + dx, py + dy, pr] as Point,
-              );
-              updates.push({
-                id: item.id,
-                partial: { points: shiftedPoints },
-              });
-            } else if (initial.type === "straightLine") {
-              const { x1, y1, x2, y2 } = initial;
-              updates.push({
-                id: item.id,
-                partial: {
-                  x1: x1 + dx,
-                  y1: y1 + dy,
-                  x2: x2 + dx,
-                  y2: y2 + dy,
-                },
-              });
+          const updates = dragOffsetsRef.current.map(({ id, initialElement }) => {
+            const partial = offsetElement(initialElement, dx, dy);
+            if (initialElement.type === "arrow" && dragOffsetsRef.current.length === 1) {
+              return { id, partial: { ...partial, startId: null, endId: null } };
             }
-          }
+            return { id, partial };
+          });
 
           if (updates.length > 0) {
             updateMultipleElements(updates);
@@ -496,13 +488,14 @@ export function usePointerEvents(
       activeTool,
       setCurrentElement,
       updateMultipleElements,
+      setSelectedIds,
       deleteElements,
     ],
   );
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
-      if (!isPointerDownRef.current || activeTool === "text") return;
+      if (activePointerId.current !== e.pointerId || activeTool === "text") return;
       const point = getCoordinates(e);
       pendingPointRef.current = point;
 
@@ -511,6 +504,7 @@ export function usePointerEvents(
           rafIdRef.current = null;
           const currentPoint = pendingPointRef.current;
           if (!currentPoint || !isPointerDownRef.current) return;
+          pendingPointRef.current = null;
           processPointerMove(currentPoint);
         });
       }
@@ -520,6 +514,15 @@ export function usePointerEvents(
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      if (activePointerId.current !== e.pointerId) return;
+      activePointerId.current = null;
+      if (useBoardStore.getState().currentElement) {
+        if (activeTool === "pen" && pendingPointRef.current) {
+          processPointerMove(pendingPointRef.current);
+        }
+        pendingPointRef.current = getCoordinates(e);
+      }
+      if (selectionBase.current) pendingPointRef.current = getCoordinates(e);
       completePointerUp({
         refs: {
           isPointerDownRef,
@@ -543,31 +546,39 @@ export function usePointerEvents(
           }
         },
       });
+      selectionBase.current = null;
+      setMarquee(null);
     },
-    [addElement, setCurrentElement, processPointerMove],
+    [activeTool, addElement, setCurrentElement, processPointerMove, getCoordinates],
   );
 
   // Cancel pending animation frame and resume history on tool switch or unmount
-  useEffect(() => {
-    return () => {
-      cleanupPointerInteraction({
-        isPointerDownRef,
-        rafIdRef,
-        pendingPointRef,
-        startPointRef,
-        freehandPointsRef,
-        dragOffsetsRef,
-        dragOriginRef,
-      });
-    };
-  }, [activeTool]);
+  const cancelInteraction = useCallback((): void => {
+    activePointerId.current = null;
+    selectionBase.current = null;
+    setMarquee(null);
+    cleanupPointerInteraction({
+      isPointerDownRef,
+      rafIdRef,
+      pendingPointRef,
+      startPointRef,
+      freehandPointsRef,
+      dragOffsetsRef,
+      dragOriginRef,
+    });
+  }, []);
+
+  useEffect(() => cancelInteraction, [activeTool, cancelInteraction]);
 
   return {
+    marquee,
     pointerEventsProps: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
       onPointerUp: handlePointerUp,
-      onPointerCancel: handlePointerUp,
+      onPointerCancel: (e: React.PointerEvent<SVGSVGElement>): void => {
+        if (activePointerId.current === e.pointerId) cancelInteraction();
+      },
       style: {
         touchAction: "none" as const,
         userSelect: "none" as const,

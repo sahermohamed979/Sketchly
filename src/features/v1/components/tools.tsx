@@ -5,6 +5,9 @@ import { Button } from "@/src/shared/components/ui/button";
 import { useBoardStore, type ToolName } from "../hooks/main-hook";
 import {
   Diamond,
+  Triangle,
+  StickyNote,
+  Pointer,
   Hand,
   Pen,
   RectangleHorizontal,
@@ -43,6 +46,7 @@ export default function Tools({ getViewportCenter, readonly }: ToolsProps) {
   const TOOLS: { name: ToolName; label: React.ReactNode | string }[] = [
     { name: "select", label: t("main.tools.select") },
     { name: "hand", label: <Hand /> },
+    { name: "triangle", label: <Triangle /> },
     { name: "diamond", label: <Diamond /> },
     { name: "pen", label: <Pen /> },
     { name: "straightLine", label: <Minus /> },
@@ -50,6 +54,8 @@ export default function Tools({ getViewportCenter, readonly }: ToolsProps) {
     { name: "circle", label: <Circle /> },
     { name: "arrow", label: <MoveHorizontal /> },
     { name: "text", label: <Type /> },
+    { name: "sticky", label: <StickyNote /> },
+    { name: "laser", label: <Pointer /> },
     { name: "eraser", label: <Eraser /> },
   ];
   const handleImageSelect = (file: File) => {
@@ -103,7 +109,7 @@ export default function Tools({ getViewportCenter, readonly }: ToolsProps) {
     >
       <div
         className={cn(
-          "flex min-h-0 min-w-0 flex-col items-center gap-1 overflow-hidden md:flex-row",
+          "flex min-h-0 min-w-0 flex-col items-center gap-1 overflow-hidden max-md:max-h-[calc(100dvh-170px)] max-md:overflow-y-auto max-md:*:shrink-0 md:flex-row",
           !isToolsOpen && "pointer-events-none invisible",
         )}
         aria-hidden={!isToolsOpen}
@@ -122,14 +128,14 @@ export default function Tools({ getViewportCenter, readonly }: ToolsProps) {
                   )}
                   onClick={() => setActiveTool(tool.name)}
                   tabIndex={isToolsOpen ? 0 : -1}
-                  aria-label={tool.name}
+                  aria-label={["triangle", "sticky", "laser"].includes(tool.name) ? t("main.tools." + tool.name) : tool.name}
                 >
                   {tool.label}
                 </Button>
               }
             ></TooltipTrigger>
             <TooltipContent side="top">
-              <span className="capitalize">{tool.name}</span>
+              <span className="capitalize">{tool.name === "laser" ? t("main.tools.laser") + " (K)" : tool.name === "sticky" ? t("main.tools.sticky") + " (N)" : tool.name === "triangle" ? t("main.tools.triangle") : tool.name}</span>
             </TooltipContent>
           </Tooltip>
         ))}

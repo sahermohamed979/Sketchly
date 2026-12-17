@@ -55,6 +55,7 @@ export function SelectionOverlay({
     "cursor-ew-resize",
   ];
   const activeTool = useBoardStore((s) => s.activeTool);
+  const editingNote = useBoardStore((s) => s.currentElement?.type === "sticky");
   const selectedIds = useBoardStore((s) => s.selectedIds);
   const elements = useBoardStore((s) => s.elements);
   const updateElement = useBoardStore((s) => s.updateElement);
@@ -79,7 +80,7 @@ export function SelectionOverlay({
     };
   }, []);
 
-  if (activeTool !== "select" || selectedIds.length === 0) return null;
+  if (editingNote || activeTool !== "select" || selectedIds.length === 0) return null;
 
   const selectedElements = elements.filter((el) => selectedIds.includes(el.id));
 
@@ -95,7 +96,9 @@ export function SelectionOverlay({
     if (
       el.type !== "rectangle" &&
       el.type !== "circle" &&
+      el.type !== "triangle" &&
       el.type !== "diamond" &&
+      el.type !== "sticky" &&
       el.type !== "image"
     ) {
       return;
@@ -159,16 +162,16 @@ export function SelectionOverlay({
       height = resize.startHeight + dy;
     }
 
-    const minSize = 5;
+    const minSize = selectedElements.some((el) => el.id === resize.id && el.type === "sticky") ? 96 : 5;
 
     if (width < minSize) {
       width = minSize;
-      x = resize.startElementX + resize.startWidth - minSize;
+      if ([0, 6, 7].includes(resize.handle)) x = resize.startElementX + resize.startWidth - minSize;
     }
 
     if (height < minSize) {
       height = minSize;
-      y = resize.startElementY + resize.startHeight - minSize;
+      if ([0, 1, 2].includes(resize.handle)) y = resize.startElementY + resize.startHeight - minSize;
     }
 
     updateElement(resize.id, {
@@ -193,6 +196,10 @@ export function SelectionOverlay({
         );
       });
     }
+  };
+
+  const handlePointerCancel = (): void => {
+    cleanupSelectionResize({ resizeRef, rafIdRef, pendingEventRef });
   };
 
   const handlePointerUp = (e: React.PointerEvent<SVGRectElement>) => {
@@ -220,7 +227,7 @@ export function SelectionOverlay({
   };
 
   return (
-    <g className="pointer-events-none">
+    <g className="pointer-events-none" onPointerCancel={handlePointerCancel}>
       {selectedElements.map((el) => {
         const box = getBoundingBox(el);
 
@@ -262,6 +269,7 @@ export function SelectionOverlay({
 
             {handles.map((h, i) => (
               <rect
+                visibility={"width" in el ? "visible" : "hidden"}
                 key={i}
                 x={h.x - half}
                 y={h.y - half}
@@ -271,7 +279,7 @@ export function SelectionOverlay({
                 stroke="#3b82f6"
                 strokeWidth={1.5}
                 rx={1}
-                pointerEvents="all"
+                pointerEvents={"width" in el ? "all" : "none"}
                 className={resizeCursors[i]}
                 onPointerDown={(e) => handlePointerDown(e, el, i)}
                 onPointerMove={handlePointerMove}

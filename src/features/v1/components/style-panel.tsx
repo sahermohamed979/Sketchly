@@ -5,20 +5,24 @@ import { useBoardStore } from "../store/board-store";
 import { Slider } from "@/src/shared/components/ui/slider";
 import type { Element } from "../types/element.types";
 
-import ColorPicker from "./color-picker";
+import { ColorPicker } from "./color-picker";
+import { ShapeOptions } from "./shape-options";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { NOTE_COLORS, NOTE_INK } from "../lib/sticky";
 
 const STROKE_COLORS = ["#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00"];
 const FILL_COLORS = ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99"];
 
 function getElementStrokeColor(el: Element): string | undefined {
+  if (el.type === "sticky") return el.color;
   if (el.type === "freehand") return el.strokeColor || el.color;
   if (el.type === "text") return el.strokeColor || el.color;
   if (
     el.type === "rectangle" ||
     el.type === "circle" ||
+    el.type === "triangle" ||
     el.type === "diamond" ||
     el.type === "straightLine" ||
     el.type === "arrow"
@@ -29,9 +33,11 @@ function getElementStrokeColor(el: Element): string | undefined {
 }
 
 function getElementFillColor(el: Element): string | undefined {
+  if (el.type === "sticky") return el.fillColor;
   if (
     el.type === "rectangle" ||
     el.type === "circle" ||
+    el.type === "triangle" ||
     el.type === "diamond"
   ) {
     return el.fillColor;
@@ -46,6 +52,7 @@ function getElementStrokeWidth(el: Element): number | undefined {
   if (
     el.type === "rectangle" ||
     el.type === "circle" ||
+    el.type === "triangle" ||
     el.type === "diamond" ||
     el.type === "straightLine" ||
     el.type === "arrow"
@@ -56,7 +63,7 @@ function getElementStrokeWidth(el: Element): number | undefined {
 }
 
 function getElementFontSize(el: Element): number | undefined {
-  if (el.type === "text") return el.fontSize;
+  if (el.type === "text" || el.type === "sticky") return el.fontSize;
   return undefined;
 }
 
@@ -65,6 +72,7 @@ export function StylePanel() {
   const [isPanelOpen, setIsPanelOpen] = useState(true);
 
   const activeTool = useBoardStore((s) => s.activeTool);
+  const draft = useBoardStore((s) => s.currentElement?.type === "sticky" ? s.currentElement : null);
   const selectedIds = useBoardStore((s) => s.selectedIds);
   const elements = useBoardStore((s) => s.elements);
   const strokeColor = useBoardStore((s) => s.strokeColor);
@@ -88,9 +96,11 @@ export function StylePanel() {
     "straightLine",
     "rectangle",
     "circle",
+    "triangle",
     "diamond",
     "arrow",
     "text",
+    "sticky",
   ];
 
   // If selection exists but no matching elements found
@@ -104,6 +114,7 @@ export function StylePanel() {
   }
 
   // Determine which style controls should be displayed
+  const isNote = isSelection ? selectedElements.every((el) => el.type === "sticky") : activeTool === "sticky";
   const showStrokeColor = isSelection
     ? selectedElements.some((el) => el.type !== "image")
     : DRAWING_TOOLS.includes(activeTool);
@@ -113,19 +124,21 @@ export function StylePanel() {
         (el) =>
           el.type === "rectangle" ||
           el.type === "circle" ||
-          el.type === "diamond",
+          el.type === "triangle" ||
+          el.type === "sticky" || el.type === "diamond",
       )
     : activeTool === "rectangle" ||
       activeTool === "circle" ||
-      activeTool === "diamond";
+      activeTool === "triangle" ||
+      activeTool === "sticky" || activeTool === "diamond";
 
   const showStrokeWidth = isSelection
-    ? selectedElements.some((el) => el.type !== "image" && el.type !== "text")
-    : activeTool !== "text" && DRAWING_TOOLS.includes(activeTool);
+    ? selectedElements.some((el) => el.type !== "image" && el.type !== "text" && el.type !== "sticky")
+    : !isNote && activeTool !== "text" && DRAWING_TOOLS.includes(activeTool);
 
   const showFontSize = isSelection
-    ? selectedElements.some((el) => el.type === "text")
-    : activeTool === "text";
+    ? selectedElements.some((el) => el.type === "text" || el.type === "sticky")
+    : isNote || activeTool === "text";
 
   // If no style options are relevant (e.g. image selected), don't render panel
   if (!showStrokeColor && !showFillColor && !showStrokeWidth && !showFontSize) {
@@ -133,16 +146,16 @@ export function StylePanel() {
   }
 
   // Determine current active values to highlight in UI
-  const firstSelected = selectedElements[0];
+  const firstSelected = draft ?? selectedElements[0];
   const currentStrokeColor =
-    isSelection && firstSelected
+    firstSelected
       ? (getElementStrokeColor(firstSelected) ?? strokeColor)
-      : strokeColor;
+      : isNote && strokeColor === "var(--primary)" ? NOTE_INK : strokeColor;
 
   const currentFillColor =
-    isSelection && firstSelected
+    firstSelected
       ? (getElementFillColor(firstSelected) ?? fillColor)
-      : fillColor;
+      : isNote && fillColor === "transparent" ? NOTE_COLORS[0] : fillColor;
 
   const currentStrokeWidth =
     isSelection && firstSelected
@@ -157,9 +170,15 @@ export function StylePanel() {
   // Apply to selected elements as well as store defaults
   const handleStrokeColorChange = (color: string) => {
     setStrokeColor(color);
+    if (draft) {
+      useBoardStore.getState().setCurrentElement({ ...draft, color });
+      return;
+    }
     if (isSelection) {
       selectedElements.forEach((el) => {
-        if (el.type === "freehand" || el.type === "text") {
+        if (el.type === "sticky") {
+          updateElement(el.id, { color });
+        } else if (el.type === "freehand" || el.type === "text") {
           updateElement(el.id, { strokeColor: color, color });
         } else if (el.type !== "image") {
           updateElement(el.id, { strokeColor: color });
@@ -170,12 +189,17 @@ export function StylePanel() {
 
   const handleFillColorChange = (color: string) => {
     setFillColor(color);
+    if (draft) {
+      useBoardStore.getState().setCurrentElement({ ...draft, fillColor: color });
+      return;
+    }
     if (isSelection) {
       selectedElements.forEach((el) => {
         if (
           el.type === "rectangle" ||
           el.type === "circle" ||
-          el.type === "diamond"
+          el.type === "triangle" ||
+          el.type === "sticky" || el.type === "diamond"
         ) {
           updateElement(el.id, { fillColor: color });
         }
@@ -198,9 +222,13 @@ export function StylePanel() {
 
   const handleFontSizeChange = (size: number) => {
     setFontSize(size);
+    if (draft) {
+      useBoardStore.getState().setCurrentElement({ ...draft, fontSize: size });
+      return;
+    }
     if (isSelection) {
       selectedElements.forEach((el) => {
-        if (el.type === "text") {
+        if (el.type === "text" || el.type === "sticky") {
           updateElement(el.id, { fontSize: size });
         }
       });
@@ -208,9 +236,15 @@ export function StylePanel() {
   };
 
   return (
-    <div className="absolute top-25 left-6 z-20 flex flex-col gap-3 rounded-xl border border-gray-200 bg-card md:p-2  shadow-lg backdrop-blur-md ">
+    <div
+      data-note-style=""
+      onMouseDown={(event) => {
+        if (draft && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+      }}
+      className="absolute top-25 left-6 z-20 flex flex-col gap-3 rounded-xl border border-gray-200 bg-card md:p-2 shadow-lg backdrop-blur-md"
+    >
       <div
-        className={`flex-col gap-3 ${
+        className={`max-h-[calc(100dvh-235px)] overflow-y-auto flex-col gap-3 ${
           isPanelOpen ? "flex p-3 " : "hidden p-0 "
         } md:flex`}
       >
@@ -224,6 +258,7 @@ export function StylePanel() {
               {STROKE_COLORS.map((c) => (
                 <Button
                   key={c}
+                  aria-label={t("color") + " " + c}
                   type="button"
                   className={`h-6 w-6 rounded-full border border-gray-300 transition-transform ${
                     currentStrokeColor === c
@@ -235,6 +270,7 @@ export function StylePanel() {
                 />
               ))}
               <ColorPicker
+                label={t("color")}
                 currentStrokeColor={currentStrokeColor}
                 handleStrokeColorChange={handleStrokeColorChange}
               />
@@ -249,9 +285,10 @@ export function StylePanel() {
               {t("fill")}
             </span>
             <div className="flex flex-col md:flex-row gap-1.5">
-              {FILL_COLORS.map((c) => (
+              {(isNote ? NOTE_COLORS : FILL_COLORS).map((c) => (
                 <Button
                   key={c}
+                  aria-label={t("fill") + " " + c}
                   type="button"
                   className={`h-6 w-6 rounded-full border border-gray-300 transition-transform ${
                     currentFillColor === c
@@ -271,6 +308,7 @@ export function StylePanel() {
                 </Button>
               ))}
               <ColorPicker
+                label={t("fill")}
                 currentStrokeColor={currentFillColor}
                 handleStrokeColorChange={handleFillColorChange}
               />
@@ -279,6 +317,7 @@ export function StylePanel() {
         )}
 
         {/* Stroke Width */}
+        <ShapeOptions items={selectedElements} />
         {showStrokeWidth && (
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider hidden md:block ">

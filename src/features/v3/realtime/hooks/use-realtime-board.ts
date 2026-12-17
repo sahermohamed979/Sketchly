@@ -4,10 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Element } from "@/src/features/v1/types/element.types";
 import { useBoardStore } from "@/src/features/v1/store/board-store";
-import {
-  deleteElementsFromDb,
-  saveAllElements,
-} from "@/src/features/v1/db/board-db";
+
 import {
   elementCreateEventSchema,
   elementUpdateEventSchema,
@@ -246,14 +243,6 @@ export function useRealtimeBoard({
         isApplyingRemoteRef.current = true;
         try {
           addElement(data.element as Element);
-          void saveAllElements(useBoardStore.getState().elements).catch(
-            (error: unknown) => {
-              console.error(
-                "[Sketchly Realtime] Failed to persist remote create:",
-                error,
-              );
-            },
-          );
         } finally {
           isApplyingRemoteRef.current = false;
         }
@@ -291,14 +280,6 @@ export function useRealtimeBoard({
       isApplyingRemoteRef.current = true;
       try {
         updateElement(data.element.id, data.element as Element);
-        void saveAllElements(useBoardStore.getState().elements).catch(
-          (error: unknown) => {
-            console.error(
-              "[Sketchly Realtime] Failed to persist remote update:",
-              error,
-            );
-          },
-        );
       } finally {
         isApplyingRemoteRef.current = false;
       }
@@ -332,12 +313,6 @@ export function useRealtimeBoard({
       isApplyingRemoteRef.current = true;
       try {
         deleteElements([data.elementId]);
-        void deleteElementsFromDb([data.elementId]).catch((error: unknown) => {
-          console.error(
-            "[Sketchly Realtime] Failed to persist remote delete:",
-            error,
-          );
-        });
       } finally {
         isApplyingRemoteRef.current = false;
       }
@@ -462,9 +437,21 @@ export function useRealtimeBoard({
 
     let previousElements = useBoardStore.getState().elements;
 
+    // Coalesce drag/resize updates per element, always sending the last position.
+    const queued = new Map<string, Element>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = (): void => {
+      timer = undefined;
+      for (const element of queued.values()) broadcastUpdateElement(element);
+      queued.clear();
+    };
+
     const unsubscribe = useBoardStore.subscribe((state) => {
       // If the change was triggered by a remote operation, do NOT rebroadcast
       if (isApplyingRemoteRef.current) {
+        for (const [id, pending] of queued) {
+          if (!state.elements.includes(pending)) queued.delete(id);
+        }
         previousElements = state.elements;
         return;
       }
@@ -484,6 +471,7 @@ export function useRealtimeBoard({
       // Detect deleted elements
       for (const prevEl of previousElements) {
         if (!currentMap.has(prevEl.id)) {
+          queued.delete(prevEl.id);
           broadcastDeleteElement(prevEl.id);
         }
       }
@@ -492,18 +480,20 @@ export function useRealtimeBoard({
       for (const el of state.elements) {
         const prevEl = prevMap.get(el.id);
         if (prevEl && prevEl !== el) {
-          broadcastUpdateElement(el);
+          queued.set(el.id, el);
+          timer ??= setTimeout(flush, 60);
         }
       }
 
       previousElements = state.elements;
 
-      void saveAllElements(state.elements).catch((error: unknown) => {
-        console.error("[Sketchly Realtime] Failed to persist board:", error);
-      });
     });
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+      flush();
+    };
   }, [
     channel,
     enabled,

@@ -45,7 +45,7 @@ export async function saveElement(element: Element): Promise<void> {
 export async function saveAllElements(elements: Element[]): Promise<void> {
   await db.transaction("rw", db.elements, async () => {
     await db.elements.clear();
-    await db.elements.bulkPut(elements);
+    await db.elements.bulkPut(elements.map((el, order) => ({ ...el, order })));
   });
 }
 
@@ -53,7 +53,11 @@ export async function saveAllElements(elements: Element[]): Promise<void> {
  * Retrieves all saved elements from IndexedDB.
  */
 export async function getAllElements(): Promise<Element[]> {
-  return await db.elements.toArray();
+  const rows: (Element & { order?: number })[] = await db.elements.toArray();
+  return rows.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((row) => {
+    delete row.order;
+    return row;
+  });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { followShapes } from "../lib/connectors";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { temporal } from "zundo";
@@ -19,7 +20,7 @@ export const useBoardStore = create<BoardStore>()(
       fillColor: "transparent",
       strokeWidth: 2,
       strokeStyle: "solid",
-      fillStyle: "hachure",
+      fillStyle: "solid",
       roughness: 0,
       bowing: 0.5,
       disableMultiStroke: true,
@@ -72,27 +73,18 @@ export const useBoardStore = create<BoardStore>()(
       updateElement: (id, partial) =>
         set((state) => {
           const index = state.elements.findIndex((el) => el.id === id);
-
-          if (index !== -1) {
-            state.elements[index] = {
-              ...state.elements[index],
-              ...partial,
-            } as Element;
-          }
+          if (index === -1) return;
+          state.elements[index] = { ...state.elements[index], ...partial } as Element;
+          if ("width" in partial || "x" in partial) state.elements = followShapes(state.elements);
         }),
 
       updateMultipleElements: (updates) =>
         set((state) => {
-          const updateMap = new Map(updates.map((u) => [u.id, u.partial]));
-          for (let i = 0; i < state.elements.length; i++) {
-            const partial = updateMap.get(state.elements[i].id);
-            if (partial) {
-              state.elements[i] = {
-                ...state.elements[i],
-                ...partial,
-              } as Element;
-            }
-          }
+          const changes = new Map(updates.map(({ id, partial }) => [id, partial]));
+          state.elements = followShapes(state.elements.map((el) => {
+            const partial = changes.get(el.id);
+            return partial ? { ...el, ...partial } as Element : el;
+          }));
         }),
 
       deleteElements: (ids) =>

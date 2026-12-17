@@ -14,7 +14,7 @@ export function RemoteCursor({ participant, scale = 1 }: RemoteCursorProps) {
   if (!cursor) return null;
 
   // Counteract canvas zoom scale so the cursor stays readable and consistent
-  const cursorScale = Math.max(0.5, Math.min(2, 1 / scale));
+  const cursorScale = 1 / scale;
 
   return (
     <div
@@ -31,7 +31,9 @@ export function RemoteCursor({ participant, scale = 1 }: RemoteCursorProps) {
         className="relative"
       >
         {/* SVG Cursor Arrow */}
-        <svg
+        {cursor.laser ? (
+          <span className="absolute size-3 -translate-1/2 rounded-full border border-white bg-destructive ring-4 ring-destructive/25" />
+        ) : <svg
           width="24"
           height="24"
           viewBox="0 0 24 24"
@@ -45,7 +47,7 @@ export function RemoteCursor({ participant, scale = 1 }: RemoteCursorProps) {
             stroke="#ffffff"
             strokeWidth="1.2"
           />
-        </svg>
+        </svg>}
 
         {/* Participant Name Tag */}
         {name && (

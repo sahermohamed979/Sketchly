@@ -31,6 +31,7 @@ import Tools from "@/src/features/v1/components/tools";
 import SideDropDown from "@/src/features/v1/components/side-drop-down";
 import { useCanvasTransform } from "@/src/features/v1/hooks/use-canvas-transform";
 import { useKeyboardShortcuts } from "@/src/features/v1/hooks/use-keyboard-shortcuts";
+import { SelectionActions } from "@/src/features/v1/components/selection-actions";
 import { usePointerEvents } from "@/src/features/v1/hooks/use-pointer-events";
 import { useBoardStore } from "@/src/features/v1/store/board-store";
 import { gridStyleMap } from "@/src/features/v1/constants/grid.constant";
@@ -161,6 +162,7 @@ export function SessionScreen({ token }: { token: string }) {
   // 6. Canvas Transforms & Controls
   const {
     isPanning,
+    zoom,
     viewportGroupRef,
     screenToCanvas,
     getViewportCenter,
@@ -173,7 +175,7 @@ export function SessionScreen({ token }: { token: string }) {
   useKeyboardShortcuts();
 
   // 7. Pointer Events for Board Interaction
-  const { pointerEventsProps } = usePointerEvents(
+  const { marquee, pointerEventsProps } = usePointerEvents(
     svgRef,
     (point) => {
       textEditorRef.current?.commitPending();
@@ -192,7 +194,7 @@ export function SessionScreen({ token }: { token: string }) {
       const screenX = e.clientX - rect.left;
       const screenY = e.clientY - rect.top;
       const { x, y } = screenToCanvas(screenX, screenY);
-      updateCursor(x, y);
+      updateCursor(x, y, activeTool === "laser" || undefined);
     }
   };
 
@@ -207,13 +209,6 @@ export function SessionScreen({ token }: { token: string }) {
     hasLoadedSnapshotRef.current = true;
     loadInitialSnapshot(boardSnapshot.elements);
   }, [boardSnapshot, loadInitialSnapshot]);
-
-  // Reset shared board state and undo/redo history on session unmount
-  useEffect(() => {
-    return () => {
-      useBoardStore.getState().resetBoard();
-    };
-  }, []);
 
   // Stream the in-progress local drawing at a bounded frame rate.
   useEffect(() => {
@@ -239,7 +234,8 @@ export function SessionScreen({ token }: { token: string }) {
       lastSentAt = now;
     };
 
-    const unsubscribe = useBoardStore.subscribe((state) => {
+    const unsubscribe = useBoardStore.subscribe((state, previous) => {
+      if (state.currentElement === previous.currentElement) return;
       const element = state.currentElement;
       if (!element && lastElementId) {
         broadcastDrawingEnd(lastElementId);
@@ -262,14 +258,24 @@ export function SessionScreen({ token }: { token: string }) {
 
   // 9. Persist the session-only snapshot without affecting Broadcast operations (owner only).
   useEffect(() => {
-    if (!sessionData || !sessionData.isOwner || sessionEnded) return;
+    if (!isOwner || sessionEnded) return;
 
-    let saveTimer: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = useBoardStore.subscribe((state) => {
-      if (saveTimer) clearTimeout(saveTimer);
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let dirty = false;
+    let saving = false;
+    let disposed = false;
+    let retries = 0;
+    let latest = useBoardStore.getState();
 
-      saveTimer = setTimeout(() => {
-        void fetch(`/api/realtime/session/${encodeURIComponent(token)}`, {
+    const save = async (): Promise<void> => {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      if (!dirty || saving) return;
+      saving = true;
+      dirty = false;
+      const state = latest;
+      try {
+        const response = await fetch(`/api/realtime/session/${encodeURIComponent(token)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -279,17 +285,46 @@ export function SessionScreen({ token }: { token: string }) {
               backgroundGrid: state.backgroundGrid,
             },
           }),
-        }).catch((error: unknown) => {
-          console.error("Failed to save temporary session snapshot:", error);
         });
-      }, 500);
+        if (response.ok) retries = 0;
+        if (response.status >= 500 || response.status === 429) dirty = true;
+        if (!response.ok) console.error("Snapshot save failed", response.status);
+      } catch (error) {
+        dirty = true;
+        console.error("Failed to save temporary session snapshot:", error);
+      } finally {
+        saving = false;
+        if (dirty && !disposed) {
+          retries = Math.min(retries + 1, 5);
+          saveTimer = setTimeout(save, 1500 * 2 ** retries);
+        }
+      }
+    };
+
+    const unsubscribe = useBoardStore.subscribe((state, previous) => {
+      if (state.elements === previous.elements &&
+          state.backgroundColor === previous.backgroundColor &&
+          state.backgroundGrid === previous.backgroundGrid) return;
+      latest = state;
+      dirty = true;
+      if (!saving) saveTimer ??= setTimeout(save, 1500);
     });
 
+    window.addEventListener("pagehide", save);
     return () => {
-      if (saveTimer) clearTimeout(saveTimer);
+      disposed = true;
+      window.removeEventListener("pagehide", save);
+      clearTimeout(saveTimer);
       unsubscribe();
+      if (dirty && !saving && retries === 0) void save();
     };
-  }, [sessionData, sessionEnded, token]);
+  }, [isOwner, sessionEnded, token]);
+
+  // Stop the snapshot subscription before clearing local session state.
+  useEffect(() => () => {
+    hasLoadedSnapshotRef.current = false;
+    useBoardStore.getState().resetBoard();
+  }, []);
 
   // 10. Countdown Timer for UI
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
@@ -354,7 +389,7 @@ export function SessionScreen({ token }: { token: string }) {
           </p>
         </div>
         <Link
-          href="/"
+          href="/board"
           className="rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-white shadow hover:opacity-90 transition-all"
         >
           {t("returnToBoard")}
@@ -379,7 +414,7 @@ export function SessionScreen({ token }: { token: string }) {
           </p>
         </div>
         <Link
-          href="/"
+          href="/board"
           className="rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-white shadow hover:opacity-90 transition-all"
         >
           {t("returnToBoard")}
@@ -427,7 +462,7 @@ export function SessionScreen({ token }: { token: string }) {
     <main
       className={cn(
         "relative h-screen w-screen overflow-hidden",
-        activeTool === "hand"
+        isPanning || activeTool === "hand"
           ? isPanning
             ? "cursor-grabbing"
             : "cursor-grab"
@@ -482,6 +517,8 @@ export function SessionScreen({ token }: { token: string }) {
         ref={exportContainerRef}
       >
         <TextEditorOverlay
+          subscribe={subscribe}
+          getTransformSnapshot={getTransformSnapshot}
           ref={textEditorRef}
           placement={textPlacement}
           onClose={() => setTextPlacement(null)}
@@ -504,9 +541,13 @@ export function SessionScreen({ token }: { token: string }) {
             />
           ))}
           <SelectionOverlay getScale={getScale} />
+          {marquee && <rect {...marquee} fill="var(--primary)" fillOpacity={0.09}
+            stroke="var(--primary)" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
         </CanvasSvgLayer>
 
+        <SelectionActions />
         <ZoomUndoButtons
+          zoom={zoom} session
           subscribe={subscribe}
           getTransformSnapshot={getTransformSnapshot}
         />

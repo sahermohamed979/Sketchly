@@ -19,17 +19,18 @@ import { LegalModal } from "@/src/shared/components/legal-modal";
 export function ShareScreen({ token }: { token: string }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const exportContainerRef = useRef<HTMLDivElement | null>(null);
+  const revalidateLink = useRevalidateLink(token);
+  const boardData = revalidateLink.data?.data;
 
   const {
     isPanning,
+    zoom,
     viewportGroupRef,
     getScale,
     subscribe,
     getTransformSnapshot,
-  } = useCanvasTransform();
+  } = useCanvasTransform("view", boardData?.elements);
 
-  const revalidateLink = useRevalidateLink(token);
-  const boardData = revalidateLink.data?.data;
   const gridStyle = gridStyleMap[boardData?.backgroundGrid ?? "none"] ?? {};
 
   // Loading
@@ -75,6 +76,7 @@ export function ShareScreen({ token }: { token: string }) {
           <SelectionOverlay getScale={getScale} />
         </CanvasSvgLayer>
         <ZoomUndoButtons
+          zoom={zoom}
           subscribe={subscribe}
           getTransformSnapshot={getTransformSnapshot}
           readonly={true}

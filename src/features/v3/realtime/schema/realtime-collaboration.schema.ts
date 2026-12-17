@@ -50,6 +50,7 @@ export const cursorMoveEventSchema = z.object({
   cursor: z
     .object({
       x: z.number().finite(),
+      laser: z.boolean().optional(),
       y: z.number().finite(),
     })
     .nullable(),

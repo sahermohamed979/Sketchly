@@ -149,7 +149,7 @@ export function flushPresenceCursorFrame({
     (latest !== null && last === null) ||
     (latest !== null &&
       last !== null &&
-      (latest.x !== last.x || latest.y !== last.y));
+      (latest.x !== last.x || latest.y !== last.y || latest.laser !== last.laser));
 
   if (hasChanged) {
     const payload: CursorMovePayload = {
@@ -314,8 +314,8 @@ export function useRealtimePresence({
     });
   }, [boardId, enabled, participantId, registerBroadcastListener]);
 
-  const updateCursor = useCallback((worldX: number, worldY: number) => {
-    latestCursorRef.current = { x: Math.round(worldX), y: Math.round(worldY) };
+  const updateCursor = useCallback((worldX: number, worldY: number, laser?: boolean) => {
+    latestCursorRef.current = { x: Math.round(worldX), y: Math.round(worldY), laser };
 
     if (rafIdRef.current === null) {
       rafIdRef.current = requestAnimationFrame(() =>

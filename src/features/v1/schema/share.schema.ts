@@ -13,9 +13,27 @@ export const safeImageSrcSchema = z
   });
 
 const pointSchema = z.tuple([z.number(), z.number(), z.number()]);
-const baseElementSchema = z.object({ id: z.string().min(1) });
+const baseElementSchema = z.object({
+  id: z.string().min(1),
+  groupId: z.string().nullish(),
+});
+
+export const stickySchema = baseElementSchema.extend({
+  type: z.literal("sticky"),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  text: z.string(),
+  fontSize: z.number().min(1).max(72),
+  color: z.string(),
+  fillColor: z.string(),
+});
+
+export type StickyElement = z.infer<typeof stickySchema>;
 
 export const elementSchema = z.discriminatedUnion("type", [
+  stickySchema,
   baseElementSchema.extend({ type: z.literal("hand") }),
   baseElementSchema.extend({
     type: z.literal("straightLine"),
@@ -29,7 +47,7 @@ export const elementSchema = z.discriminatedUnion("type", [
     roughness: z.number().optional(),
   }),
   baseElementSchema.extend({
-    type: z.enum(["diamond", "rectangle", "circle"]),
+    type: z.enum(["triangle", "diamond", "rectangle", "circle"]),
     x: z.number(),
     y: z.number(),
     width: z.number(),
@@ -52,6 +70,8 @@ export const elementSchema = z.discriminatedUnion("type", [
   }),
   baseElementSchema.extend({
     type: z.literal("arrow"),
+    startId: z.string().nullish(),
+    endId: z.string().nullish(),
     points: z.tuple([pointSchema, pointSchema]),
     strokeColor: z.string(),
     strokeWidth: z.number(),

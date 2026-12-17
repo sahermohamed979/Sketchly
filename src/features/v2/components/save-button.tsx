@@ -36,7 +36,7 @@ export default function SaveButton({
       setBackgroundGrid(savedData.backgroundGrid);
       setElements(savedData.elements);
       toast.success(t("boardSaved"));
-      router.replace("/");
+      router.replace("/board");
     } catch {
       toast.error(t("failedToStartSession"));
     }

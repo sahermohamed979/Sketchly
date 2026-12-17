@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
+import type { Transform } from "../hooks/use-canvas-transform";
 import { useBoardStore } from "../store/board-store";
 import { generateId } from "../lib/id";
 import type { TextElement } from "../types/element.types";
@@ -9,14 +10,20 @@ export interface TextEditorHandle {
   commitPending: () => void;
 }
 
-interface TextEditorInstanceProps {
+interface ViewportProps {
+  subscribe: (listener: () => void) => () => void;
+  getTransformSnapshot: () => Transform;
+}
+
+interface TextEditorInstanceProps extends ViewportProps {
   x: number;
   y: number;
   onClose: () => void;
   ref?: React.Ref<TextEditorHandle>;
 }
 
-function TextEditorInstance({ x, y, onClose, ref }: TextEditorInstanceProps) {
+function TextEditorInstance({ x, y, onClose, ref, subscribe, getTransformSnapshot }: TextEditorInstanceProps) {
+  const viewport = useSyncExternalStore(subscribe, getTransformSnapshot, getTransformSnapshot);
   const addElement = useBoardStore((s) => s.addElement);
   const strokeColor = useBoardStore((s) => s.strokeColor);
   const fontSize = useBoardStore((s) => s.fontSize);
@@ -81,7 +88,12 @@ function TextEditorInstance({ x, y, onClose, ref }: TextEditorInstanceProps) {
   return (
     <div
       className="absolute z-50"
-      style={{ left: `${x}px`, top: `${y}px` }}
+      style={{
+        left: x * viewport.scale + viewport.x,
+        top: y * viewport.scale + viewport.y,
+        transform: `scale(${viewport.scale})`,
+        transformOrigin: "top left",
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -103,13 +115,15 @@ function TextEditorInstance({ x, y, onClose, ref }: TextEditorInstanceProps) {
   );
 }
 
-interface TextEditorOverlayProps {
+interface TextEditorOverlayProps extends ViewportProps {
   placement: [number, number] | null;
   onClose: () => void;
   ref?: React.Ref<TextEditorHandle>;
 }
 
 export function TextEditorOverlay({
+  subscribe,
+  getTransformSnapshot,
   placement,
   onClose,
   ref,
@@ -125,6 +139,8 @@ export function TextEditorOverlay({
 
   return (
     <TextEditorInstance
+      subscribe={subscribe}
+      getTransformSnapshot={getTransformSnapshot}
       key={`${x}-${y}`}
       ref={instanceRef}
       x={x}

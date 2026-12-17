@@ -5,6 +5,7 @@ import type { Element } from "@/src/features/v1/types/element.types";
 ============================================== */
 
 export interface CursorPosition {
+  laser?: boolean;
   x: number; // WORLD coordinates
   y: number; // WORLD coordinates
 }

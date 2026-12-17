@@ -159,6 +159,24 @@ describe("MEM-01 & MEM-02: Pointer & Resize Cleanup Lifecycle", () => {
     expect(useBoardStore.temporal.getState().pastStates.length).toBeGreaterThan(0);
   });
 
+  it.each(["diamond", "circle", "rectangle", "triangle"] as const)(
+    "discards a flattened %s when the pointer is released",
+    (type) => {
+      const refs = createPointerRefs();
+      refs.isPointerDownRef.current = true;
+      const store = useBoardStore.getState();
+      const addElement = vi.fn();
+      store.setCurrentElement({
+        id: "flat", type, x: 0, y: 0, width: 100, height: 0,
+        fillColor: "transparent", strokeColor: "blue", strokeWidth: 2,
+      });
+
+      completePointerUp({ refs, addElement, processMove: vi.fn(), setCurrentElement: store.setCurrentElement });
+      expect(addElement).not.toHaveBeenCalled();
+      expect(useBoardStore.getState().currentElement).toBeNull();
+    },
+  );
+
   it("completePointerUp finishes cleanup and resumes temporal history even after mid-drag tool switch to text", () => {
     const refs = createPointerRefs();
     const cancelFrame = vi.fn();

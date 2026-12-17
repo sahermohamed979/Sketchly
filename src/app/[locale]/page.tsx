@@ -1,10 +1,5 @@
-import Board from "@/src/features/v1/screens/board-screen";
-import { StylePanel } from "@/src/features/v1/components/style-panel";
+import { LandingBoard } from "@/src/features/landing/landing-board";
 
-export default function Page() {
-  return (
-    <>
-      <Board /> <StylePanel />
-    </>
-  );
+export default function Page(): React.JSX.Element {
+  return <LandingBoard />;
 }

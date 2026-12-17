@@ -1,13 +1,14 @@
 "use client";
 
 import { memo } from "react";
+import { StickyPaper } from "./sticky-paper";
 import type { Element, FontFamily } from "../types/element.types";
 import { getSvgPathFromPoints } from "../lib/freehand";
 import {
   getRectangleSvgPaths,
   getEllipseSvgPaths,
   getArrowSvgPath,
-  getDiamondSvgPaths,
+  getPolygonSvgPaths,
   getStraightLineSvgPaths,
 } from "../lib/shapes";
 import { isSafeImageUrl } from "@/src/lib/security";
@@ -30,6 +31,8 @@ function getFontFamilyCss(family?: FontFamily): string {
 
 function BaseElementRenderer({ element }: ElementRendererProps) {
   switch (element.type) {
+    case "sticky":
+      return <StickyPaper note={element} />;
     case "hand":
       return null;
     case "freehand": {
@@ -71,8 +74,10 @@ function BaseElementRenderer({ element }: ElementRendererProps) {
         </g>
       );
     }
+    case "triangle":
     case "diamond": {
-      const paths = getDiamondSvgPaths(
+      const paths = getPolygonSvgPaths(
+        element.type,
         element.x,
         element.y,
         element.width,
@@ -173,6 +178,7 @@ function BaseElementRenderer({ element }: ElementRendererProps) {
         <path
           d={d}
           stroke={element.strokeColor || "#1e1e1e"}
+          strokeDasharray={element.strokeStyle === "dashed" ? "8 8" : element.strokeStyle === "dotted" ? "3 5" : undefined}
           strokeWidth={element.strokeWidth || 2}
           fill="none"
           strokeLinecap="round"

@@ -17,8 +17,8 @@ function getDashArray(strokeStyle?: StrokeStyle): number[] | undefined {
   return undefined;
 }
 
-//  generates diamond pattern for the fill
-export function getDiamondSvgPaths(
+export function getPolygonSvgPaths(
+  type: "triangle" | "diamond",
   x: number,
   y: number,
   width: number,
@@ -40,7 +40,9 @@ export function getDiamondSvgPaths(
   const centerX = x + width / 2;
   const centerY = y + height / 2;
 
-  const points: [number, number][] = [
+  const points: [number, number][] = type === "triangle"
+    ? [[centerX, y], [x + width, y + height], [x, y + height]]
+    : [
     [centerX, y],
     [x + width, centerY],
     [centerX, y + height],
