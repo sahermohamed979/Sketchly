@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignStartHorizontal, AlignStartVertical, CopyPlus, Group, Trash2, Ungroup } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignStartHorizontal, AlignStartVertical, CopyPlus, Group, Pencil, Trash2, Ungroup } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/src/shared/components/ui/button";
@@ -23,6 +23,9 @@ export function SelectionActions(): React.JSX.Element | null {
     const first = s.elements.find((el) => el.id === ids[0]);
     return Boolean(first?.groupId && s.elements.every((el) => !ids.includes(el.id) || el.groupId === first.groupId));
   });
+  const singleSticky = useBoardStore((s) =>
+    ids.length === 1 ? s.elements.find((el) => el.id === ids[0] && el.type === "sticky") ?? null : null,
+  );
   if (!ids.length || editing) return null;
 
   // Contextual actions
@@ -33,6 +36,17 @@ export function SelectionActions(): React.JSX.Element | null {
 
   return (
     <div dir="ltr" className="absolute start-1/2 top-14 z-20 flex -translate-x-1/2 gap-1 rounded-xl border bg-card p-1 shadow-md md:top-24">
+      {singleSticky && (
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          title={t("editNote")}
+          aria-label={t("editNote")}
+          onClick={() => useBoardStore.getState().setCurrentElement({ ...singleSticky })}
+        >
+          <Pencil />
+        </Button>
+      )}
       {actions.map((action) => {
         const Icon = ICONS[action];
         return (

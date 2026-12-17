@@ -63,6 +63,12 @@ export function useKeyboardShortcuts() {
     setActiveTool("select");
     setSelectedIds([]);
   }, hotkeyOptions);
+  useHotkeys("enter", () => {
+    const store = useBoardStore.getState();
+    if (store.activeTool !== "select" || store.currentElement || store.selectedIds.length !== 1) return;
+    const note = store.elements.find((el) => el.id === store.selectedIds[0]);
+    if (note?.type === "sticky") store.setCurrentElement({ ...note });
+  }, hotkeyOptions);
   useHotkeys(["ctrl+d", "meta+d"], () => runAction("duplicate"), hotkeyOptions);
   useHotkeys(["ctrl+g", "meta+g"], () => runAction("group"), hotkeyOptions);
   useHotkeys(["ctrl+shift+g", "meta+shift+g"], () => runAction("ungroup"), hotkeyOptions);

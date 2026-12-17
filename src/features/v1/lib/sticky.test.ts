@@ -6,9 +6,10 @@ import {
   elementUpdateEventSchema,
 } from "@/src/features/v3/realtime/schema/realtime-collaboration.schema";
 import { shareDataSchema } from "../schema/share.schema";
+import { useBoardStore } from "../store/board-store";
 import { getBoundingBox } from "./bounding-box";
 import { isPointInElement } from "./hit-test";
-import { createSticky, NOTE_COLORS } from "./sticky";
+import { commitStickyDraft, createSticky, NOTE_COLORS } from "./sticky";
 
 describe("sticky notes", () => {
   const note = createSticky([200, 300, 0.5], {
@@ -37,5 +38,55 @@ describe("sticky notes", () => {
     expect(drawingStreamEventSchema.parse(event).element).toEqual(element);
     expect(elementCreateEventSchema.parse(event).element).toEqual(element);
     expect(elementUpdateEventSchema.parse(event).element).toEqual(element);
+  });
+
+  it("commits new sticky drafts and allows re-editing existing sticky notes without duplicating", () => {
+    useBoardStore.setState({
+      elements: [],
+      selectedIds: [],
+      currentElement: null,
+      activeTool: "sticky",
+    });
+
+    const draft = { ...note, text: "First draft" };
+    useBoardStore.getState().setCurrentElement(draft);
+    commitStickyDraft("save", false);
+
+    let state = useBoardStore.getState();
+    expect(state.elements).toHaveLength(1);
+    expect(state.elements[0]).toMatchObject({ id: note.id, text: "First draft" });
+    expect(state.currentElement).toBeNull();
+    expect(state.activeTool).toBe("select");
+    expect(state.selectedIds).toEqual([note.id]);
+
+    // Re-open the existing sticky note and change text + fontSize
+    useBoardStore.getState().setCurrentElement({
+      ...draft,
+      text: "Updated note",
+      fontSize: 28,
+    });
+    commitStickyDraft("save", true);
+
+    state = useBoardStore.getState();
+    expect(state.elements).toHaveLength(1);
+    expect(state.elements[0]).toMatchObject({
+      id: note.id,
+      text: "Updated note",
+      fontSize: 28,
+    });
+
+    // Cancelling an edit preserves the saved note text
+    useBoardStore.getState().setCurrentElement({
+      ...draft,
+      text: "Discarded text",
+    });
+    commitStickyDraft("cancel", true);
+
+    state = useBoardStore.getState();
+    expect(state.elements).toHaveLength(1);
+    expect(state.elements[0]).toMatchObject({
+      id: note.id,
+      text: "Updated note",
+    });
   });
 });

@@ -9,11 +9,20 @@ import { ColorPicker } from "./color-picker";
 import { ShapeOptions } from "./shape-options";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Minus, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { NOTE_COLORS, NOTE_INK } from "../lib/sticky";
 
 const STROKE_COLORS = ["#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00"];
 const FILL_COLORS = ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99"];
+const FONT_SIZE_MIN = 10;
+const FONT_SIZE_MAX = 72;
+const FONT_SIZE_STEP = 4;
+const FONT_SIZE_PRESETS = [
+  { label: "S", size: 14 },
+  { label: "M", size: 20 },
+  { label: "L", size: 28 },
+  { label: "XL", size: 40 },
+] as const;
 
 function getElementStrokeColor(el: Element): string | undefined {
   if (el.type === "sticky") return el.color;
@@ -162,10 +171,9 @@ export function StylePanel() {
       ? (getElementStrokeWidth(firstSelected) ?? strokeWidth)
       : strokeWidth;
 
-  const currentFontSize =
-    isSelection && firstSelected
-      ? (getElementFontSize(firstSelected) ?? fontSize)
-      : fontSize;
+  const currentFontSize = firstSelected
+    ? (getElementFontSize(firstSelected) ?? fontSize)
+    : fontSize;
 
   // Apply to selected elements as well as store defaults
   const handleStrokeColorChange = (color: string) => {
@@ -235,17 +243,35 @@ export function StylePanel() {
     }
   };
 
+  const stepFontSize = (delta: number) => {
+    const next = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, currentFontSize + delta));
+    handleFontSizeChange(next);
+  };
+
+  const stepStrokeWidth = (delta: number) => {
+    const next = Math.min(20, Math.max(1, currentStrokeWidth + delta));
+    handleStrokeWidthChange(next);
+  };
+
+  const cycleFontSizePreset = () => {
+    const nextPreset = FONT_SIZE_PRESETS.find((preset) => preset.size > currentFontSize) ?? FONT_SIZE_PRESETS[0];
+    handleFontSizeChange(nextPreset.size);
+  };
+
   return (
     <div
       data-note-style=""
       onMouseDown={(event) => {
         if (draft && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
       }}
+      onPointerDown={(event) => {
+        if (draft && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+      }}
       className="absolute top-25 left-6 z-20 flex flex-col gap-3 rounded-xl border border-gray-200 bg-card md:p-2 shadow-lg backdrop-blur-md"
     >
       <div
-        className={`max-h-[calc(100dvh-235px)] overflow-y-auto flex-col gap-3 ${
-          isPanelOpen ? "flex p-3 " : "hidden p-0 "
+        className={`flex-col gap-2.5 md:gap-3 ${
+          isPanelOpen ? "flex p-2.5 md:p-3" : "hidden p-0"
         } md:flex`}
       >
         {/* Stroke Color */}
@@ -254,7 +280,7 @@ export function StylePanel() {
             <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider hidden md:block">
               {t("color")}
             </span>
-            <div className="flex flex-col md:flex-row gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 md:flex md:flex-row">
               {STROKE_COLORS.map((c) => (
                 <Button
                   key={c}
@@ -284,7 +310,7 @@ export function StylePanel() {
             <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider hidden md:block">
               {t("fill")}
             </span>
-            <div className="flex flex-col md:flex-row gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 md:flex md:flex-row">
               {(isNote ? NOTE_COLORS : FILL_COLORS).map((c) => (
                 <Button
                   key={c}
@@ -320,22 +346,62 @@ export function StylePanel() {
         <ShapeOptions items={selectedElements} />
         {showStrokeWidth && (
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider hidden md:block ">
-              {t("width")}
-            </span>
-            <div className="flex flex-col md:flex-row gap-1.5 pt-1 pb-1">
-              <Slider
-                min={1}
-                max={20}
-                step={1}
-                value={currentStrokeWidth}
-                onValueChange={(value) => {
-                  if (typeof value === "number") {
-                    handleStrokeWidthChange(value);
-                  }
-                }}
-                className="w-32 "
-              />
+            {/* Mobile compact vertical stepper */}
+            <div className="flex flex-col items-center gap-1 md:hidden">
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-lg"
+                disabled={currentStrokeWidth >= 20}
+                aria-label={t("width")}
+                title={`${t("width")}: ${currentStrokeWidth}px`}
+                onClick={() => stepStrokeWidth(2)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+              <span className="flex h-6 min-w-7 items-center justify-center rounded-md bg-muted/70 px-1 text-[11px] font-semibold tabular-nums text-foreground">
+                {currentStrokeWidth}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-lg"
+                disabled={currentStrokeWidth <= 1}
+                aria-label={t("width")}
+                title={`${t("width")}: ${currentStrokeWidth}px`}
+                onClick={() => stepStrokeWidth(-2)}
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            {/* Desktop readout + slider */}
+            <div className="hidden md:flex md:flex-col md:gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                  {t("width")}
+                </span>
+                <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  {currentStrokeWidth}px
+                </span>
+              </div>
+              <div dir="ltr" className="px-1 pt-1 pb-1">
+                <Slider
+                  dir="ltr"
+                  min={1}
+                  max={20}
+                  step={1}
+                  value={currentStrokeWidth}
+                  onValueChange={(value) => {
+                    if (typeof value === "number") {
+                      handleStrokeWidthChange(value);
+                    }
+                  }}
+                  className="w-36"
+                />
+              </div>
             </div>
           </div>
         )}
@@ -343,22 +409,83 @@ export function StylePanel() {
         {/* Font Size */}
         {showFontSize && (
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider  hidden md:block">
-              {t("size")}
-            </span>
-            <div className="flex flex-col md:flex-row gap-1.5 pt-1 pb-1">
-              <Slider
-                min={10}
-                max={72}
-                step={1}
-                value={currentFontSize}
-                onValueChange={(value) => {
-                  if (typeof value === "number") {
-                    handleFontSizeChange(value);
-                  }
-                }}
-                className="w-32"
-              />
+            {/* Mobile compact vertical stepper + 1-tap preset cycler */}
+            <div className="flex flex-col items-center gap-1 md:hidden">
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-lg"
+                disabled={currentFontSize >= FONT_SIZE_MAX}
+                aria-label={t("increaseSize")}
+                title={t("increaseSize")}
+                onClick={() => stepFontSize(FONT_SIZE_STEP)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+              <button
+                type="button"
+                aria-label={t("cycleSize")}
+                title={`${t("size")}: ${currentFontSize}px`}
+                onClick={cycleFontSizePreset}
+                className="flex h-6 min-w-7 items-center justify-center rounded-md bg-muted/70 px-1 text-[11px] font-semibold tabular-nums text-foreground transition-colors hover:bg-muted active:scale-95"
+              >
+                {currentFontSize}
+              </button>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-7 w-7 rounded-lg"
+                disabled={currentFontSize <= FONT_SIZE_MIN}
+                aria-label={t("decreaseSize")}
+                title={t("decreaseSize")}
+                onClick={() => stepFontSize(-FONT_SIZE_STEP)}
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            {/* Desktop presets + readout + slider */}
+            <div className="hidden md:flex md:flex-col md:gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                  {t("size")}
+                </span>
+                <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  {currentFontSize}px
+                </span>
+              </div>
+              <div dir="ltr" className="flex gap-1">
+                {FONT_SIZE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.label}
+                    type="button"
+                    size="sm"
+                    variant={currentFontSize === preset.size ? "secondary" : "ghost"}
+                    aria-pressed={currentFontSize === preset.size}
+                    className="h-7 flex-1 px-1 text-xs font-semibold"
+                    onClick={() => handleFontSizeChange(preset.size)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+              <div dir="ltr" className="px-1 pt-1 pb-1">
+                <Slider
+                  dir="ltr"
+                  min={FONT_SIZE_MIN}
+                  max={FONT_SIZE_MAX}
+                  step={1}
+                  value={currentFontSize}
+                  onValueChange={(value) => {
+                    if (typeof value === "number") {
+                      handleFontSizeChange(value);
+                    }
+                  }}
+                  className="w-36"
+                />
+              </div>
             </div>
           </div>
         )}

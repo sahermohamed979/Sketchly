@@ -35,7 +35,7 @@ export function ShapeOptions({ items }: { items: Element[] }): React.JSX.Element
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex gap-1 max-md:flex-col">
+      <div className="grid grid-cols-3 gap-1">
         {STROKES.map((key) => (
           <Button key={key} title={t(key)} aria-label={t(key)} aria-pressed={activeStroke === key}
             variant={activeStroke === key ? "secondary" : "ghost"} className="h-7 flex-1 p-1"
@@ -45,7 +45,7 @@ export function ShapeOptions({ items }: { items: Element[] }): React.JSX.Element
         ))}
       </div>
       {(shape || SHAPES.includes(tool)) && (
-        <div className="flex gap-1 max-md:flex-col">
+        <div className="grid grid-cols-3 gap-1">
           {FILLS.map((key) => (
             <Button key={key} title={t("fill") + " " + t(key)} aria-label={t("fill") + " " + t(key)}
               aria-pressed={activeFill === key} variant={activeFill === key ? "secondary" : "ghost"}

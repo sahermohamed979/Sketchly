@@ -12,9 +12,9 @@
     "play": "Play animation",
     "theme": "Toggle dark mode",
     "sun": "Move sun",
-    "pullSun": "Drag me down",
+    "pullSun": "Drag the Sun down",
     "moon": "Move moon",
-    "pullMoon": "Drag moon down",
+    "pullMoon": "Drag the Moon down",
     "demoDark": "Drag the moon down for northern lights, or move the tent.",
     "aurora": "Lift the moon to calm the night sky.",
     "tent": "Move tent",
@@ -63,6 +63,7 @@
       "undo": "Undo",
       "redo": "Redo",
       "writeNote": "Write a note…",
+      "editNote": "Edit note",
       "select": "Select",
       "clear": "Clear",
       "open": "Open tools",
@@ -71,7 +72,8 @@
     "sideDropDown": {
       "background": "Background :",
       "export": "Export",
-      "grid": "Grid :"
+      "grid": "Grid :",
+      "shortcuts": "Shortcuts"
     },
     "toolTip": {
       "solid": "Solid",
@@ -82,6 +84,9 @@
       "color": "Color",
       "width": "Width",
       "size": " Font Size",
+      "increaseSize": "Increase font size",
+      "decreaseSize": "Decrease font size",
+      "cycleSize": "Cycle font size preset",
       "fill": "Fill"
     },
     "session": {
@@ -156,6 +161,53 @@
       "privacyTab": "Privacy Policy",
       "lastUpdated": "Last updated",
       "close": "Close"
+    },
+    "shortcuts": {
+      "title": "Keyboard Shortcuts",
+      "description": "Speed up your sketching and navigation on Sketchly.",
+      "close": "Close",
+      "categories": {
+        "tools": "Tools",
+        "editing": "Editing & Selection",
+        "view": "View & Navigation"
+      },
+      "items": {
+        "select": "Select",
+        "hand": "Hand (Pan)",
+        "pen": "Pen",
+        "line": "Line",
+        "rectangle": "Rectangle",
+        "circle": "Circle",
+        "diamond": "Diamond",
+        "arrow": "Arrow",
+        "text": "Text",
+        "sticky": "Sticky note",
+        "laser": "Laser pointer",
+        "eraser": "Eraser",
+        "undo": "Undo",
+        "redo": "Redo",
+        "copy": "Copy",
+        "cut": "Cut",
+        "paste": "Paste",
+        "duplicate": "Duplicate",
+        "selectAll": "Select all",
+        "group": "Group",
+        "ungroup": "Ungroup",
+        "editNote": "Edit sticky note",
+        "saveNote": "Save sticky note",
+        "delete": "Delete selection",
+        "nudge": "Nudge 1px",
+        "nudgeLarge": "Nudge 10px",
+        "deselect": "Deselect / Select tool",
+        "search": "Find on board",
+        "pan": "Pan canvas",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "zoomReset": "Reset zoom",
+        "zoomFit": "Fit drawing",
+        "zoomSelection": "Zoom to selection",
+        "openShortcuts": "Show shortcuts"
+      }
     }
   }
 }

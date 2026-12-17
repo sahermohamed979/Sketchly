@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { Button } from "../../../shared/components/ui/button";
 import {
   DropdownMenu,
@@ -11,10 +14,11 @@ import {
 import { ThemeToggle } from "@/src/shared/components/ui/ThemeToggle";
 import LanguageToggle from "@/src/shared/components/ui/language-toggle";
 import BackgroundSelection from "./background-selection";
-import { Menu } from "lucide-react";
+import { Keyboard, Menu } from "lucide-react";
 import { ExportButton } from "./export-buttons";
 import { useTranslations } from "next-intl";
 import GridBackground from "./grid-background";
+import { ShortcutsModal } from "./shortcuts-modal";
 import { cn } from "@/src/shared/lib/utils";
 
 export default function SideDropDown({
@@ -27,6 +31,8 @@ export default function SideDropDown({
   readonly?: boolean;
 }) {
   const t = useTranslations();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
   return (
     <div className="absolute top-5 left-5 z-50 bg-card">
       <DropdownMenu>
@@ -91,9 +97,24 @@ export default function SideDropDown({
               containerRef={containerRef}
               backgroundColor={backgroundColor}
             />
+            <DropdownMenuItem
+              closeOnClick={true}
+              onClick={() => setShortcutsOpen(true)}
+              render={
+                <Button
+                  type="button"
+                  className="mt-1.5 w-full cursor-pointer justify-center"
+                  variant="outlineBg"
+                />
+              }
+            >
+              <Keyboard size={16} className="me-1" />
+              {t("main.sideDropDown.shortcuts")}
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ShortcutsModal open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }

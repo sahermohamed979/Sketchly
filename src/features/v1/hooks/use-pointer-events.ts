@@ -6,7 +6,7 @@ import type { BoundingBox } from "../lib/bounding-box";
 import { connect, followShapes } from "../lib/connectors";
 import { insideBox, members, offsetElement } from "../lib/selection";
 import { generateId } from "../lib/id";
-import { createSticky } from "../lib/sticky";
+import { commitStickyDraft, createSticky } from "../lib/sticky";
 import { isPointInElement } from "../lib/hit-test";
 import type { Element, Point } from "../types/element.types";
 
@@ -167,6 +167,7 @@ export function usePointerEvents(
   const dragOriginRef = useRef<[number, number] | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const pendingPointRef = useRef<Point | null>(null);
+  const lastStickyTapRef = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
 
   // Convert client coordinates to SVG canvas space
   const getCoordinates = useCallback(
@@ -190,12 +191,28 @@ export function usePointerEvents(
       const point = getCoordinates(e);
       const store = useBoardStore.getState();
       if (store.currentElement?.type === "sticky") {
-        if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
+        if (document.activeElement instanceof HTMLTextAreaElement) {
+          document.activeElement.blur();
+        } else {
+          commitStickyDraft("save");
+        }
         return;
       }
       if (activeTool === "sticky") {
         e.preventDefault();
-        setCurrentElement(createSticky(point, store));
+        let hitSticky: Element | null = null;
+        for (let i = store.elements.length - 1; i >= 0; i--) {
+          if (isPointInElement(point, store.elements[i])) {
+            if (store.elements[i].type === "sticky") hitSticky = store.elements[i];
+            break;
+          }
+        }
+        if (hitSticky) {
+          setSelectedIds([hitSticky.id]);
+          setCurrentElement({ ...hitSticky });
+        } else {
+          setCurrentElement(createSticky(point, store));
+        }
         return;
       }
       if (activeTool === "hand" || activeTool === "laser") {
@@ -205,6 +222,35 @@ export function usePointerEvents(
       if (activeTool === "text") {
         onTextPlacement?.([point[0], point[1]]);
         return;
+      }
+
+      if (activeTool === "select" && !e.shiftKey) {
+        let topHit: Element | null = null;
+        for (let i = store.elements.length - 1; i >= 0; i--) {
+          if (isPointInElement(point, store.elements[i])) {
+            topHit = store.elements[i];
+            break;
+          }
+        }
+        if (topHit?.type === "sticky") {
+          const now = Date.now();
+          const last = lastStickyTapRef.current;
+          if (
+            last &&
+            last.id === topHit.id &&
+            now - last.time < 400 &&
+            Math.hypot(e.clientX - last.x, e.clientY - last.y) < 28
+          ) {
+            lastStickyTapRef.current = null;
+            e.stopPropagation();
+            setSelectedIds([topHit.id]);
+            setCurrentElement({ ...topHit });
+            return;
+          }
+          lastStickyTapRef.current = { id: topHit.id, time: now, x: e.clientX, y: e.clientY };
+        } else {
+          lastStickyTapRef.current = null;
+        }
       }
 
       // Pause history tracking during dragging/drawing for smooth performance
@@ -454,6 +500,9 @@ export function usePointerEvents(
           const [origX, origY] = dragOriginRef.current;
           const dx = point[0] - origX;
           const dy = point[1] - origY;
+          if (Math.hypot(dx, dy) > 6) {
+            lastStickyTapRef.current = null;
+          }
 
           const updates = dragOffsetsRef.current.map(({ id, initialElement }) => {
             const partial = offsetElement(initialElement, dx, dy);

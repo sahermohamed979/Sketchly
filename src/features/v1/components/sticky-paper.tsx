@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 
 import type { StickyElement } from "../schema/share.schema";
+import { commitStickyDraft } from "../lib/sticky";
 import { useBoardStore } from "../store/board-store";
 
 interface StickyPaperProps {
@@ -18,32 +19,21 @@ export function StickyPaper({ note, editing }: StickyPaperProps): React.JSX.Elem
   // Remember whether this was an edit even if a collaborator deletes the note.
   const existing = useRef(editing && useBoardStore.getState().elements.some((el) => el.id === note.id));
   const content = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Focus and place caret at the end when entering edit mode.
+  useEffect(() => {
+    if (!editing) return;
+    const editor = textareaRef.current;
+    if (!editor) return;
+    editor.focus();
+    const len = editor.value.length;
+    editor.setSelectionRange(len, len);
+  }, [editing]);
 
   // Commit once, keeping remote changes to the position and style.
   function finish(action: "save" | "cancel"): void {
-    const store = useBoardStore.getState();
-    if (store.currentElement?.id !== note.id) return;
-    store.setCurrentElement(null);
-    store.setActiveTool("select");
-    if (action === "cancel" || !note.text.trim()) return;
-
-    if (existing.current) {
-      const original = store.elements.find((el) => el.id === note.id);
-      if (original?.type !== "sticky") return;
-      if (original.text !== note.text || original.color !== note.color ||
-          original.fillColor !== note.fillColor || original.fontSize !== note.fontSize) {
-        store.updateElement(note.id, {
-          text: note.text,
-          color: note.color,
-          fillColor: note.fillColor,
-          fontSize: note.fontSize,
-          height: Math.max(original.height, note.height),
-        });
-      }
-    } else {
-      store.addElement(note);
-    }
-    store.setSelectedIds([note.id]);
+    commitStickyDraft(action, existing.current);
   }
 
   // Use the viewport transform for both the editor and the saved paper.
@@ -76,13 +66,18 @@ export function StickyPaper({ note, editing }: StickyPaperProps): React.JSX.Elem
       <foreignObject width={width} height={height} style={{ color, fontSize }}>
         {editing ? (
           <textarea
+            ref={textareaRef}
             autoFocus
             dir="auto"
             aria-label={t("sticky")}
             placeholder={t("writeNote")}
             value={note.text}
-            className={paper + " block resize-none bg-transparent outline-none placeholder:text-current/60"}
+            className={paper + " block resize-none bg-transparent outline-none select-text touch-auto placeholder:text-current/60"}
+            style={{ WebkitUserSelect: "text", userSelect: "text", fontSize }}
             onPointerDown={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
             onChange={({ currentTarget }) => {
               useBoardStore.getState().setCurrentElement({
                 ...note,
