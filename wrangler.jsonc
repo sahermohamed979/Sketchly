@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "white-board",
+  "name": "sketchly",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-11",
   "compatibility_flags": [
