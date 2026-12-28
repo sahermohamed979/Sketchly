@@ -8,13 +8,13 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
 ![Zustand](https://img.shields.io/badge/Zustand%205-4338CA?style=for-the-badge&logo=redux&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase%20Realtime-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
-![CI](https://github.com/sahermohamed979/white-board/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/sahermohamed979/Sketchly/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)
 
 **A high-performance, local-first interactive whiteboard built with modern web technologies.**  
 *Hand-drawn sketchy aesthetics, multi-user real-time collaboration, infinite canvas navigation, instant offline persistence, and native bilingual (EN/AR) support.*
 
-[✨ Live Demo](https://sketchly-gamma.vercel.app) • [Features](#-key-features) • [Real-time Collaboration](#-real-time-collaboration) • [Architecture](#-architecture--design-decisions) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Shortcuts](#-keyboard-shortcuts) • [Performance](#-performance--mobile-audit)
+[✨ Live Demo](https://sketchly.egsaher979.workers.dev) • [Features](#-key-features) • [Real-time Collaboration](#-real-time-collaboration) • [Architecture](#-architecture--design-decisions) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Shortcuts](#-keyboard-shortcuts) • [Performance](#-performance--mobile-audit)
 
 </div>
 
@@ -189,8 +189,8 @@ Sketchly has been profiled and audited using Chrome DevTools and Google Lighthou
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/sahermohamed979/white-board.git
-cd white-board/board-app
+git clone https://github.com/sahermohamed979/Sketchly.git
+cd Sketchly
 ```
 
 ### 2. Install Dependencies
