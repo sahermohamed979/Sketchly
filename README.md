@@ -14,6 +14,8 @@
 **A high-performance, local-first interactive whiteboard built with modern web technologies.**  
 *Hand-drawn sketchy aesthetics, multi-user real-time collaboration, infinite canvas navigation, instant offline persistence, and native bilingual (EN/AR) support.*
 
+![Sketchly landing page](sketchly-landing.png)
+
 [✨ Live Demo](https://sketchly.egsaher979.workers.dev) • [Features](#-key-features) • [Real-time Collaboration](#-real-time-collaboration) • [Architecture](#-architecture--design-decisions) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Shortcuts](#-keyboard-shortcuts) • [Performance](#-performance--mobile-audit)
 
 </div>
