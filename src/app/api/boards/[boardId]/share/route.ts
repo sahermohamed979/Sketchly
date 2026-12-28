@@ -12,6 +12,7 @@ import {
   OWNER_CAPABILITY_COOKIE,
 } from "@/src/features/v3/realtime/api/owner-capability";
 import { routing } from "@/src/i18n/routing";
+import { siteUrl } from "@/src/shared/lib/site-url";
 import { ApiResponse, CreateShareRecord } from "@/src/shared/types/response-types";
 import { ShareLinkPayload } from "@/src/features/v1/types/share.types";
 
@@ -160,7 +161,7 @@ export async function POST(
     ? `/${locale}/share/${encodeURIComponent(record.token)}`
     : `/share/${encodeURIComponent(record.token)}`;
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? request.url;
+  const baseUrl = process.env.NODE_ENV === "production" ? siteUrl : request.url;
 
   const response = NextResponse.json({
     status: true,
